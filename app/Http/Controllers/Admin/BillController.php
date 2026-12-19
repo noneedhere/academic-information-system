@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreBillRequest;
 use App\Http\Requests\Admin\UpdateBillRequest;
 use App\Models\Bill;
+use App\Models\Classroom;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\BillService;
@@ -27,12 +28,13 @@ class BillController extends Controller
         $this->authorize('viewAny', Bill::class);
 
         $request->validate([
-            'status'     => ['nullable', 'in:paid,unpaid'],
+            'status' => ['nullable', 'in:paid,unpaid'],
             'student_id' => ['nullable', 'integer', 'exists:users,id'],
-            'search'     => ['nullable', 'string', 'max:100'],
+            'classroom_id' => ['nullable', 'integer', 'exists:classrooms,id'],
+            'search' => ['nullable', 'string', 'max:100'],
         ]);
 
-        $query = Bill::with('student');
+        $query = Bill::with('student.classroom');
 
         // Filter by status
         if ($request->filled('status')) {
@@ -44,21 +46,33 @@ class BillController extends Controller
             $query->where('student_id', $request->student_id);
         }
 
+        // Filter by classroom
+        if ($request->filled('classroom_id')) {
+            $query->whereHas('student', function ($q) use ($request) {
+                $q->where('classroom_id', $request->classroom_id);
+            });
+        }
+
         // Search by title
         if ($request->filled('search')) {
-            $query->where('title', 'like', '%' . $request->search . '%');
+            $query->where('title', 'like', '%'.$request->search.'%');
         }
 
         $bills = $query->latest('due_date')
             ->paginate(20)
             ->withQueryString();
 
-        // Get students for filter dropdown
+        // Get students and classrooms for filter dropdowns
         $students = User::whereHas('role', fn ($q) => $q->where('slug', Role::STUDENT))
             ->orderBy('name')
             ->get();
 
-        return view('admin.bills.index', compact('bills', 'students'));
+        $classrooms = Classroom::with('academicYear')
+            ->orderBy('grade_level')
+            ->orderBy('name')
+            ->get();
+
+        return view('admin.bills.index', compact('bills', 'students', 'classrooms'));
     }
 
     /**

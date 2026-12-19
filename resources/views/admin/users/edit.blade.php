@@ -37,6 +37,22 @@
                     @enderror
                 </div>
 
+                {{-- Classroom (Student role only) --}}
+                <div class="form-group">
+                    <label for="classroom_id" class="form-label">Classroom <span class="text-gray-400 font-normal">(optional, Student role only)</span></label>
+                    <select id="classroom_id" name="classroom_id" class="form-select">
+                        <option value="">Unassigned</option>
+                        @foreach ($classrooms as $classroom)
+                            <option value="{{ $classroom->id }}" {{ old('classroom_id', $user->classroom_id) == $classroom->id ? 'selected' : '' }}>
+                                {{ $classroom->name }} — {{ $classroom->academicYear->name }}
+                            </option>
+                        @endforeach
+                    </select>
+                    @error('classroom_id')
+                        <p class="form-error">{{ $message }}</p>
+                    @enderror
+                </div>
+
                 {{-- Name --}}
                 <div class="form-group">
                     <label for="name" class="form-label">Full Name</label>

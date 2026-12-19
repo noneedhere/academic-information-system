@@ -4,8 +4,10 @@ namespace App\Services;
 
 use App\Enums\AttendanceStatus;
 use App\Enums\BillStatus;
+use App\Models\AcademicYear;
 use App\Models\Attendance;
 use App\Models\Bill;
+use App\Models\Classroom;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Support\Carbon;
@@ -24,8 +26,8 @@ class DashboardService
         $common = $this->getCommonData($user);
 
         return match ($user->role->slug) {
-            Role::STUDENT    => array_merge($common, $this->getStudentData($user)),
-            Role::TEACHER    => array_merge($common, $this->getTeacherData($user)),
+            Role::STUDENT => array_merge($common, $this->getStudentData($user)),
+            Role::TEACHER => array_merge($common, $this->getTeacherData($user)),
             Role::HEAD_ADMIN => array_merge($common, $this->getAdminData()),
         };
     }
@@ -38,10 +40,10 @@ class DashboardService
     private function getCommonData(User $user): array
     {
         return [
-            'user'        => $user,
+            'user' => $user,
             'currentDate' => now()->translatedFormat('l, j F Y'),
-            'roleName'    => $user->role->name,
-            'roleSlug'    => $user->role->slug,
+            'roleName' => $user->role->name,
+            'roleSlug' => $user->role->slug,
         ];
     }
 
@@ -54,11 +56,18 @@ class DashboardService
     {
         $now = now();
 
-        // Academic year boundaries (July to June)
-        $academicYearStart = $now->month >= 7
-            ? Carbon::create($now->year, 7, 1)
-            : Carbon::create($now->year - 1, 7, 1);
-        $academicYearEnd = $academicYearStart->copy()->addYear()->subDay();
+        // Academic year boundaries: prefer active AcademicYear record, fallback to July–June
+        $activeAcademicYear = AcademicYear::current();
+
+        if ($activeAcademicYear) {
+            $academicYearStart = $activeAcademicYear->start_date;
+            $academicYearEnd = $activeAcademicYear->end_date;
+        } else {
+            $academicYearStart = $now->month >= 7
+                ? Carbon::create($now->year, 7, 1)
+                : Carbon::create($now->year - 1, 7, 1);
+            $academicYearEnd = $academicYearStart->copy()->addYear()->subDay();
+        }
 
         // Single query: fetch ALL attendance records for this student in the academic year
         $allAttendances = Attendance::where('student_id', $user->id)
@@ -81,11 +90,11 @@ class DashboardService
             ->sortKeys()
             ->map(function ($monthRecords, $monthKey) {
                 return [
-                    'month'      => Carbon::createFromFormat('Y-m', $monthKey)->format('F Y'),
-                    'present'    => $monthRecords->where('status', AttendanceStatus::Present)->count(),
-                    'sick'       => $monthRecords->where('status', AttendanceStatus::Sick)->count(),
+                    'month' => Carbon::createFromFormat('Y-m', $monthKey)->format('F Y'),
+                    'present' => $monthRecords->where('status', AttendanceStatus::Present)->count(),
+                    'sick' => $monthRecords->where('status', AttendanceStatus::Sick)->count(),
                     'permission' => $monthRecords->where('status', AttendanceStatus::Permission)->count(),
-                    'absent'     => $monthRecords->where('status', AttendanceStatus::Absent)->count(),
+                    'absent' => $monthRecords->where('status', AttendanceStatus::Absent)->count(),
                 ];
             })
             ->values()
@@ -98,15 +107,15 @@ class DashboardService
             ->toArray();
 
         return [
-            'todayAttendance'      => $todayAttendance,
-            'totalRecords'         => $totalRecords,
-            'presentRecords'       => $presentRecords,
+            'todayAttendance' => $todayAttendance,
+            'totalRecords' => $totalRecords,
+            'presentRecords' => $presentRecords,
             'attendancePercentage' => $attendancePercentage,
-            'monthlySummary'       => $monthlySummary,
-            'calendarData'         => $calendarData,
-            'calendarMonth'        => $now->format('F Y'),
-            'calendarYear'         => $now->year,
-            'calendarMonthNum'     => $now->month,
+            'monthlySummary' => $monthlySummary,
+            'calendarData' => $calendarData,
+            'calendarMonth' => $now->format('F Y'),
+            'calendarYear' => $now->year,
+            'calendarMonthNum' => $now->month,
         ];
 
     }
@@ -131,7 +140,7 @@ class DashboardService
 
         return [
             'todaySubmissions' => $todayCount,
-            'recentRecords'    => $recentRecords,
+            'recentRecords' => $recentRecords,
         ];
     }
 
@@ -142,22 +151,29 @@ class DashboardService
      */
     private function getAdminData(): array
     {
-        $adminCount   = User::whereHas('role', fn ($q) => $q->where('slug', Role::HEAD_ADMIN))->count();
+        $adminCount = User::whereHas('role', fn ($q) => $q->where('slug', Role::HEAD_ADMIN))->count();
         $teacherCount = User::whereHas('role', fn ($q) => $q->where('slug', Role::TEACHER))->count();
         $studentCount = User::whereHas('role', fn ($q) => $q->where('slug', Role::STUDENT))->count();
 
         $todayAttendanceCount = Attendance::where('date', today())->count();
 
-        $paidBills   = Bill::where('status', BillStatus::Paid)->count();
+        $paidBills = Bill::where('status', BillStatus::Paid)->count();
         $unpaidBills = Bill::where('status', BillStatus::Unpaid)->count();
 
+        $activeAcademicYear = AcademicYear::current();
+        $classroomCount = $activeAcademicYear
+            ? Classroom::where('academic_year_id', $activeAcademicYear->id)->count()
+            : Classroom::count();
+
         return [
-            'adminCount'           => $adminCount,
-            'teacherCount'         => $teacherCount,
-            'studentCount'         => $studentCount,
+            'adminCount' => $adminCount,
+            'teacherCount' => $teacherCount,
+            'studentCount' => $studentCount,
             'todayAttendanceCount' => $todayAttendanceCount,
-            'paidBills'            => $paidBills,
-            'unpaidBills'          => $unpaidBills,
+            'paidBills' => $paidBills,
+            'unpaidBills' => $unpaidBills,
+            'activeAcademicYear' => $activeAcademicYear,
+            'classroomCount' => $classroomCount,
         ];
     }
 }

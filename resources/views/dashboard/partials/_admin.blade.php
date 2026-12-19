@@ -1,7 +1,7 @@
 {{-- Admin Dashboard Partial --}}
 <div class="space-y-6">
     {{-- Stats Row --}}
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {{-- Users --}}
         <div class="stat-card">
             <div class="stat-icon bg-primary-50 text-primary-600">
@@ -53,11 +53,31 @@
                 </div>
             </div>
         </div>
+
+        {{-- Classrooms & Active Academic Year --}}
+        <div class="stat-card">
+            <div class="stat-icon bg-sky-50 text-sky-600">
+                <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 21h16.5M4.5 3h15M5.25 3v18m13.5-18v18M9 6.75h1.5m-1.5 3h1.5m-1.5 3h1.5m3-6H15m-1.5 3H15m-1.5 3H15M9 21v-3.375c0-.621.504-1.125 1.125-1.125h3.75c.621 0 1.125.504 1.125 1.125V21" />
+                </svg>
+            </div>
+            <div>
+                <p class="text-sm text-gray-500">Classrooms</p>
+                <p class="text-2xl font-bold text-gray-900">{{ $classroomCount }}</p>
+                <p class="text-xs text-gray-400 mt-1">
+                    @if ($activeAcademicYear)
+                        AY {{ $activeAcademicYear->name }}
+                    @else
+                        No active academic year
+                    @endif
+                </p>
+            </div>
+        </div>
     </div>
 
     {{-- Quick Actions --}}
     <x-card title="Quick Actions" subtitle="Frequently used actions">
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <a href="{{ route('admin.users.create') }}"
                class="flex items-center gap-3 p-4 rounded-xl border border-gray-200 hover:border-primary-300 hover:bg-primary-50/50 transition-all group">
                 <div class="w-10 h-10 rounded-lg bg-primary-100 text-primary-600 flex items-center justify-center group-hover:bg-primary-200 transition-colors">
@@ -94,6 +114,19 @@
                 <div>
                     <p class="text-sm font-semibold text-gray-900">View Attendance</p>
                     <p class="text-xs text-gray-500">All records</p>
+                </div>
+            </a>
+
+            <a href="{{ route('admin.classrooms.index') }}"
+               class="flex items-center gap-3 p-4 rounded-xl border border-gray-200 hover:border-sky-300 hover:bg-sky-50/50 transition-all group">
+                <div class="w-10 h-10 rounded-lg bg-sky-100 text-sky-600 flex items-center justify-center group-hover:bg-sky-200 transition-colors">
+                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 21h16.5M4.5 3h15M5.25 3v18m13.5-18v18M9 6.75h1.5m-1.5 3h1.5m-1.5 3h1.5m3-6H15m-1.5 3H15m-1.5 3H15M9 21v-3.375c0-.621.504-1.125 1.125-1.125h3.75c.621 0 1.125.504 1.125 1.125V21" />
+                    </svg>
+                </div>
+                <div>
+                    <p class="text-sm font-semibold text-gray-900">Manage Classrooms</p>
+                    <p class="text-xs text-gray-500">Classes & rosters</p>
                 </div>
             </a>
         </div>

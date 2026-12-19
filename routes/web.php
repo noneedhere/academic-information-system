@@ -1,7 +1,9 @@
 <?php
 
+use App\Http\Controllers\Admin\AcademicYearController;
 use App\Http\Controllers\Admin\AttendanceController as AdminAttendanceController;
 use App\Http\Controllers\Admin\BillController as AdminBillController;
+use App\Http\Controllers\Admin\ClassroomController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\Auth\LoginController;
@@ -72,6 +74,16 @@ Route::middleware('auth')->group(function () {
     Route::middleware('role:head_admin')->prefix('admin')->name('admin.')->group(function () {
         // User Management
         Route::resource('users', UserController::class)->except(['show']);
+
+        // Academic Year Management
+        Route::resource('academic-years', AcademicYearController::class)->except(['show']);
+        Route::patch('/academic-years/{academic_year}/activate', [AcademicYearController::class, 'activate'])
+            ->name('academic-years.activate');
+
+        // Classroom Management
+        Route::resource('classrooms', ClassroomController::class);
+        Route::put('/classrooms/{classroom}/students', [ClassroomController::class, 'syncStudents'])
+            ->name('classrooms.students.sync');
 
         // Attendance (read-only)
         Route::get('/attendance', [AdminAttendanceController::class, 'index'])->name('attendance.index');
