@@ -90,6 +90,25 @@
                             <p class="text-sm text-gray-900">{{ $user->address ?? '—' }}</p>
                         </div>
                     </div>
+
+                    @if ($user->isStudent())
+                        {{-- Classroom --}}
+                        <div class="flex flex-col sm:flex-row sm:items-center py-3.5 gap-1 sm:gap-0">
+                            <div class="sm:w-1/3">
+                                <p class="text-sm font-medium text-gray-500">Classroom</p>
+                            </div>
+                            <div class="sm:w-2/3">
+                                @if ($user->classroom)
+                                    <div class="flex items-center gap-2">
+                                        <span class="badge-sky">{{ $user->classroom->name }}</span>
+                                        <span class="text-xs text-gray-500">{{ $user->classroom->academicYear->name }}</span>
+                                    </div>
+                                @else
+                                    <p class="text-sm text-gray-400">Unassigned</p>
+                                @endif
+                            </div>
+                        </div>
+                    @endif
                 </div>
             </x-card>
         </div>

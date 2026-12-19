@@ -18,7 +18,7 @@
     {{-- Filters --}}
     <x-card class="mb-6">
         <form method="GET" action="{{ route('admin.bills.index') }}"
-            class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
             <div class="form-group">
                 <label for="status" class="form-label">Status</label>
                 <select id="status" name="status" class="form-select">
@@ -27,6 +27,18 @@
                         <option value="{{ $status->value }}"
                             {{ request('status') === $status->value ? 'selected' : '' }}>
                             {{ $status->label() }}
+                        </option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="classroom_id" class="form-label">Classroom</label>
+                <select id="classroom_id" name="classroom_id" class="form-select">
+                    <option value="">All Classrooms</option>
+                    @foreach ($classrooms as $classroom)
+                        <option value="{{ $classroom->id }}"
+                            {{ request('classroom_id') == $classroom->id ? 'selected' : '' }}>
+                            {{ $classroom->name }}
                         </option>
                     @endforeach
                 </select>
@@ -56,7 +68,7 @@
                     </svg>
                     Filter
                 </button>
-                @if (request()->hasAny(['status', 'student_id', 'search']))
+                @if (request()->hasAny(['status', 'classroom_id', 'student_id', 'search']))
                     <a href="{{ route('admin.bills.index') }}" class="btn-ghost">Clear</a>
                 @endif
             </div>
@@ -91,7 +103,12 @@
                                 <div class="flex items-center gap-2">
                                     <img src="{{ $bill->student->profile_photo_url }}"
                                         alt="{{ $bill->student->name }}" class="w-7 h-7 rounded-full object-cover">
-                                    <span class="text-sm text-gray-700">{{ $bill->student->name }}</span>
+                                    <div>
+                                        <span class="text-sm text-gray-700">{{ $bill->student->name }}</span>
+                                        @if ($bill->student->classroom)
+                                            <span class="badge-sky ml-1">{{ $bill->student->classroom->name }}</span>
+                                        @endif
+                                    </div>
                                 </div>
                             </td>
                             <td class="font-semibold text-gray-900">{{ $bill->formattedAmount() }}</td>

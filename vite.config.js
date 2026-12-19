@@ -20,6 +20,12 @@ export default defineConfig({
         tailwindcss(),
     ],
     server: {
+        host: 'siakad.test',
+        port: 5173,
+        cors: true,
+        hmr: {
+            host: 'siakad.test',
+        },
         watch: {
             ignored: ['**/storage/framework/views/**'],
         },

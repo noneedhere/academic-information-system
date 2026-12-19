@@ -17,7 +17,7 @@
 
     {{-- Filters --}}
     <x-card class="mb-6">
-        <form method="GET" action="{{ route('attendance.index') }}" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        <form method="GET" action="{{ route('attendance.index') }}" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4">
             <div class="form-group">
                 <label for="date_from" class="form-label">From Date</label>
                 <input id="date_from" type="date" name="date_from" value="{{ request('date_from') }}" class="form-input">
@@ -38,6 +38,17 @@
                 </select>
             </div>
             <div class="form-group">
+                <label for="classroom_id" class="form-label">Classroom</label>
+                <select id="classroom_id" name="classroom_id" class="form-select">
+                    <option value="">All Classrooms</option>
+                    @foreach ($classrooms as $classroom)
+                        <option value="{{ $classroom->id }}" {{ request('classroom_id') == $classroom->id ? 'selected' : '' }}>
+                            {{ $classroom->name }}
+                        </option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="form-group">
                 <label for="search" class="form-label">Search Student</label>
                 <input id="search" type="text" name="search" value="{{ request('search') }}"
                        class="form-input" placeholder="Student name...">
@@ -49,7 +60,7 @@
                     </svg>
                     Filter
                 </button>
-                @if (request()->hasAny(['date_from', 'date_to', 'status', 'search']))
+                @if (request()->hasAny(['date_from', 'date_to', 'status', 'classroom_id', 'search']))
                     <a href="{{ route('attendance.index') }}" class="btn-ghost">Clear</a>
                 @endif
             </div>
@@ -79,7 +90,12 @@
                                          class="w-8 h-8 rounded-full object-cover">
                                     <div>
                                         <p class="font-medium text-gray-900">{{ $attendance->student->name }}</p>
-                                        <p class="text-xs text-gray-400">{{ $attendance->student->username }}</p>
+                                        <div class="flex items-center gap-1.5 mt-0.5">
+                                            <span class="text-xs text-gray-400">{{ $attendance->student->username }}</span>
+                                            @if ($attendance->student->classroom)
+                                                <span class="badge-sky">{{ $attendance->student->classroom->name }}</span>
+                                            @endif
+                                        </div>
                                     </div>
                                 </div>
                             </td>

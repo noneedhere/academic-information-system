@@ -5,12 +5,12 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreUserRequest;
 use App\Http\Requests\Admin\UpdateUserRequest;
+use App\Models\Classroom;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
 class UserController extends Controller
@@ -22,11 +22,16 @@ class UserController extends Controller
     {
         $this->authorize('viewAny', User::class);
 
-        $query = User::with('role');
+        $query = User::with(['role', 'classroom']);
 
         // Filter by role
         if ($request->filled('role_id')) {
             $query->where('role_id', $request->role_id);
+        }
+
+        // Filter by classroom
+        if ($request->filled('classroom_id')) {
+            $query->where('classroom_id', $request->classroom_id);
         }
 
         // Search by name, username, or email
@@ -34,8 +39,8 @@ class UserController extends Controller
             $search = $request->search;
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('username', 'like', "%{$search}%")
-                  ->orWhere('email', 'like', "%{$search}%");
+                    ->orWhere('username', 'like', "%{$search}%")
+                    ->orWhere('email', 'like', "%{$search}%");
             });
         }
 
@@ -44,8 +49,9 @@ class UserController extends Controller
             ->withQueryString();
 
         $roles = Role::all();
+        $classrooms = Classroom::with('academicYear')->orderBy('grade_level')->orderBy('name')->get();
 
-        return view('admin.users.index', compact('users', 'roles'));
+        return view('admin.users.index', compact('users', 'roles', 'classrooms'));
     }
 
     /**
@@ -56,8 +62,9 @@ class UserController extends Controller
         $this->authorize('create', User::class);
 
         $roles = Role::all();
+        $classrooms = Classroom::with('academicYear')->orderBy('grade_level')->orderBy('name')->get();
 
-        return view('admin.users.create', compact('roles'));
+        return view('admin.users.create', compact('roles', 'classrooms'));
     }
 
     /**
@@ -67,13 +74,19 @@ class UserController extends Controller
     {
         $this->authorize('create', User::class);
 
+        $role = Role::find($request->validated('role_id'));
+        $classroomId = ($role && $role->slug === Role::STUDENT)
+            ? $request->validated('classroom_id')
+            : null;
+
         User::create([
-            'role_id'  => $request->validated('role_id'),
-            'name'     => $request->validated('name'),
+            'role_id' => $request->validated('role_id'),
+            'classroom_id' => $classroomId,
+            'name' => $request->validated('name'),
             'username' => $request->validated('username'),
-            'email'    => $request->validated('email'),
-            'phone'    => $request->validated('phone'),
-            'address'  => $request->validated('address'),
+            'email' => $request->validated('email'),
+            'phone' => $request->validated('phone'),
+            'address' => $request->validated('address'),
             'password' => Hash::make($request->validated('password')),
         ]);
 
@@ -89,8 +102,9 @@ class UserController extends Controller
         $this->authorize('update', $user);
 
         $roles = Role::all();
+        $classrooms = Classroom::with('academicYear')->orderBy('grade_level')->orderBy('name')->get();
 
-        return view('admin.users.edit', compact('user', 'roles'));
+        return view('admin.users.edit', compact('user', 'roles', 'classrooms'));
     }
 
     /**
@@ -100,13 +114,19 @@ class UserController extends Controller
     {
         $this->authorize('update', $user);
 
+        $role = Role::find($request->validated('role_id'));
+        $classroomId = ($role && $role->slug === Role::STUDENT)
+            ? $request->validated('classroom_id')
+            : null;
+
         $data = [
-            'role_id'  => $request->validated('role_id'),
-            'name'     => $request->validated('name'),
+            'role_id' => $request->validated('role_id'),
+            'classroom_id' => $classroomId,
+            'name' => $request->validated('name'),
             'username' => $request->validated('username'),
-            'email'    => $request->validated('email'),
-            'phone'    => $request->validated('phone'),
-            'address'  => $request->validated('address'),
+            'email' => $request->validated('email'),
+            'phone' => $request->validated('phone'),
+            'address' => $request->validated('address'),
         ];
 
         // Only update password if provided
@@ -141,6 +161,11 @@ class UserController extends Controller
         if ($user->bills()->exists()) {
             return back()->with('error',
                 "Cannot delete {$user->name}: they have existing bill records. Remove their bills first.");
+        }
+
+        if ($user->homeroomClassrooms()->exists()) {
+            return back()->with('error',
+                "Cannot delete {$user->name}: they are assigned as a homeroom teacher. Reassign their classroom first.");
         }
 
         $user->delete();

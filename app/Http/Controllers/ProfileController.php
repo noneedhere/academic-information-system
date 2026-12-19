@@ -2,11 +2,9 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Requests\PasswordUpdateRequest;
 use App\Http\Requests\ProfileUpdateRequest;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
@@ -18,7 +16,7 @@ class ProfileController extends Controller
     public function show(): View
     {
         return view('profile.show', [
-            'user' => Auth::user(),
+            'user' => Auth::user()->load(['role', 'classroom.academicYear']),
         ]);
     }
 

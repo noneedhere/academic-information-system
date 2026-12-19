@@ -24,6 +24,7 @@ class User extends Authenticatable
      */
     protected $fillable = [
         'role_id',
+        'classroom_id',
         'name',
         'username',
         'email',
@@ -66,6 +67,22 @@ class User extends Authenticatable
     public function role(): BelongsTo
     {
         return $this->belongsTo(Role::class);
+    }
+
+    /**
+     * Get the classroom this user is enrolled in (as a student).
+     */
+    public function classroom(): BelongsTo
+    {
+        return $this->belongsTo(Classroom::class);
+    }
+
+    /**
+     * Get the classrooms where this user is assigned as homeroom teacher.
+     */
+    public function homeroomClassrooms(): HasMany
+    {
+        return $this->hasMany(Classroom::class, 'homeroom_teacher_id');
     }
 
     /**
@@ -145,6 +162,7 @@ class User extends Authenticatable
 
             // Generate a default avatar using UI Avatars service (initials-based)
             $name = urlencode($this->name);
+
             return "https://ui-avatars.com/api/?name={$name}&color=7F9CF5&background=EBF4FF&size=128";
         });
     }
