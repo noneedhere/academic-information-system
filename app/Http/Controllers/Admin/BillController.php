@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreBillRequest;
+use App\Http\Requests\Admin\StoreBulkBillRequest;
 use App\Http\Requests\Admin\UpdateBillRequest;
+use App\Models\AcademicYear;
 use App\Models\Bill;
 use App\Models\Classroom;
 use App\Models\Role;
@@ -12,6 +14,7 @@ use App\Models\User;
 use App\Services\BillService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class BillController extends Controller
@@ -100,6 +103,95 @@ class BillController extends Controller
 
         return redirect()->route('admin.bills.index')
             ->with('success', 'Bill created successfully.');
+    }
+
+    /**
+     * Show the form for generating bills in bulk.
+     */
+    public function createBulk(): View
+    {
+        $this->authorize('create', Bill::class);
+
+        $classrooms = Classroom::with('academicYear')
+            ->withCount('students')
+            ->orderBy('grade_level')
+            ->orderBy('name')
+            ->get();
+
+        $academicYears = AcademicYear::orderByDesc('is_active')
+            ->latest('start_date')
+            ->get();
+
+        $gradeLevels = $classrooms->pluck('grade_level')
+            ->unique()
+            ->sort()
+            ->values();
+
+        // Precompute student counts per target for instant client-side estimate
+        $classroomCounts = $classrooms->pluck('students_count', 'id')->all();
+
+        $academicYearCounts = [];
+        foreach ($academicYears as $year) {
+            $academicYearCounts[$year->id] = $classrooms
+                ->where('academic_year_id', $year->id)
+                ->sum('students_count');
+        }
+
+        $gradeLevelCounts = [];
+        foreach ($gradeLevels as $level) {
+            $gradeLevelCounts['all'][$level] = $classrooms
+                ->where('grade_level', $level)
+                ->sum('students_count');
+
+            foreach ($academicYears as $year) {
+                $gradeLevelCounts[$year->id][$level] = $classrooms
+                    ->where('academic_year_id', $year->id)
+                    ->where('grade_level', $level)
+                    ->sum('students_count');
+            }
+        }
+
+        $totalStudentsCount = User::whereHas('role', fn ($q) => $q->where('slug', Role::STUDENT))
+            ->count();
+
+        $activeAcademicYear = $academicYears->firstWhere('is_active', true);
+
+        return view('admin.bills.bulk-create', compact(
+            'classrooms',
+            'academicYears',
+            'gradeLevels',
+            'classroomCounts',
+            'academicYearCounts',
+            'gradeLevelCounts',
+            'totalStudentsCount',
+            'activeAcademicYear',
+        ));
+    }
+
+    /**
+     * Generate bills in bulk for targeted students.
+     */
+    public function storeBulk(StoreBulkBillRequest $request): RedirectResponse
+    {
+        $this->authorize('create', Bill::class);
+
+        $result = $this->billService->generateBulkBills($request->validated());
+
+        $created = $result['created'];
+        $skipped = $result['skipped'];
+
+        if ($created === 0 && $skipped > 0) {
+            return redirect()->route('admin.bills.index')
+                ->with('info', "No new bills were created — all {$skipped} targeted ".Str::plural('student', $skipped).' already had this bill.');
+        }
+
+        $message = "Generated {$created} ".Str::plural('bill', $created).' successfully.';
+        if ($skipped > 0) {
+            $message .= " ({$skipped} ".Str::plural('duplicate', $skipped).' skipped.)';
+        }
+
+        return redirect()->route('admin.bills.index')
+            ->with('success', $message);
     }
 
     /**

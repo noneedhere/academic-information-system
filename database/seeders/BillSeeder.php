@@ -4,73 +4,91 @@ namespace Database\Seeders;
 
 use App\Enums\BillStatus;
 use App\Models\Bill;
+use App\Models\Role;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 
 class BillSeeder extends Seeder
 {
     /**
-     * Seed sample bills for the demo student.
+     * Seed realistic bills (paid, unpaid, and overdue) across students.
      */
     public function run(): void
     {
-        $student = User::where('email', 'student@siakad.test')->first();
+        $students = User::whereHas('role', fn ($q) => $q->where('slug', Role::STUDENT))
+            ->with('classroom')
+            ->get();
 
-        if (!$student) {
-            $this->command->warn('Skipping BillSeeder: demo student not found.');
+        if ($students->isEmpty()) {
+            $this->command->warn('Skipping BillSeeder: no students found.');
+
             return;
         }
 
-        $bills = [
-            [
-                'student_id'  => $student->id,
-                'title'       => 'Tuition Fee — Semester 1',
-                'description' => 'Academic tuition fee for the first semester 2026/2027.',
-                'amount'      => 5500000,
-                'due_date'    => now()->subMonths(2)->format('Y-m-d'),
-                'status'      => BillStatus::Paid->value,
-            ],
-            [
-                'student_id'  => $student->id,
-                'title'       => 'Tuition Fee — Semester 2',
-                'description' => 'Academic tuition fee for the second semester 2026/2027.',
-                'amount'      => 5500000,
-                'due_date'    => now()->addMonths(1)->format('Y-m-d'),
-                'status'      => BillStatus::Unpaid->value,
-            ],
-            [
-                'student_id'  => $student->id,
-                'title'       => 'Laboratory Fee',
-                'description' => 'Science and computer laboratory usage fee.',
-                'amount'      => 750000,
-                'due_date'    => now()->subWeeks(3)->format('Y-m-d'),
-                'status'      => BillStatus::Paid->value,
-            ],
-            [
-                'student_id'  => $student->id,
-                'title'       => 'Library Membership',
-                'description' => 'Annual library membership and resource access.',
-                'amount'      => 200000,
-                'due_date'    => now()->addWeeks(2)->format('Y-m-d'),
-                'status'      => BillStatus::Unpaid->value,
-            ],
-            [
-                'student_id'  => $student->id,
-                'title'       => 'Exam Registration Fee',
-                'description' => 'Final examination registration for current semester.',
-                'amount'      => 350000,
-                'due_date'    => now()->addMonths(2)->format('Y-m-d'),
-                'status'      => BillStatus::Unpaid->value,
-            ],
-        ];
+        $count = 0;
 
-        foreach ($bills as $bill) {
-            Bill::updateOrCreate(
-                ['student_id' => $bill['student_id'], 'title' => $bill['title']],
-                array_merge($bill, ['created_at' => now(), 'updated_at' => now()])
-            );
+        foreach ($students as $index => $student) {
+            $isDemoStudent = $student->email === 'student@siakad.test';
+
+            $bills = [
+                [
+                    'title' => 'SPP November 2026',
+                    'description' => 'Monthly tuition fee for November 2026 (AY 2026/2027).',
+                    'amount' => 750000,
+                    'due_date' => now()->subMonth()->format('Y-m-d'),
+                    // Mix of paid and overdue bills across students
+                    'status' => ($isDemoStudent || $index % 3 !== 0) ? BillStatus::Paid->value : BillStatus::Unpaid->value,
+                ],
+                [
+                    'title' => 'SPP Desember 2026',
+                    'description' => 'Monthly tuition fee for December 2026 (AY 2026/2027).',
+                    'amount' => 750000,
+                    'due_date' => now()->subDays(5)->format('Y-m-d'),
+                    'status' => ($index % 2 === 0 && ! $isDemoStudent) ? BillStatus::Paid->value : BillStatus::Unpaid->value,
+                ],
+                [
+                    'title' => 'SPP Januari 2027',
+                    'description' => 'Monthly tuition fee for January 2027 (AY 2026/2027).',
+                    'amount' => 750000,
+                    'due_date' => now()->addWeeks(3)->format('Y-m-d'),
+                    'status' => BillStatus::Unpaid->value,
+                ],
+            ];
+
+            // Add extra fee items for the demo student and Grade 10/12 students
+            if ($isDemoStudent || $student->classroom?->grade_level === '10') {
+                $bills[] = [
+                    'title' => 'Laboratory Fee — Semester 1',
+                    'description' => 'Science and computer laboratory usage fee.',
+                    'amount' => 450000,
+                    'due_date' => now()->subWeeks(3)->format('Y-m-d'),
+                    'status' => BillStatus::Paid->value,
+                ];
+            }
+
+            if ($isDemoStudent || $student->classroom?->grade_level === '12') {
+                $bills[] = [
+                    'title' => 'Final Exam Registration Fee',
+                    'description' => 'National & school final examination registration.',
+                    'amount' => 350000,
+                    'due_date' => now()->addMonth()->format('Y-m-d'),
+                    'status' => BillStatus::Unpaid->value,
+                ];
+            }
+
+            foreach ($bills as $bill) {
+                Bill::updateOrCreate(
+                    [
+                        'student_id' => $student->id,
+                        'title' => $bill['title'],
+                    ],
+                    $bill
+                );
+
+                $count++;
+            }
         }
 
-        $this->command->info('Seeded ' . count($bills) . ' bills.');
+        $this->command->info("Seeded {$count} bills across {$students->count()} students.");
     }
 }

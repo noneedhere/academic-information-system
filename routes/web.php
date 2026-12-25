@@ -89,6 +89,10 @@ Route::middleware('auth')->group(function () {
         Route::get('/attendance', [AdminAttendanceController::class, 'index'])->name('attendance.index');
 
         // Bill Management
+        Route::get('/bills/bulk/create', [AdminBillController::class, 'createBulk'])
+            ->name('bills.bulk.create');
+        Route::post('/bills/bulk', [AdminBillController::class, 'storeBulk'])
+            ->name('bills.bulk.store');
         Route::resource('bills', AdminBillController::class)->except(['show']);
         Route::patch('/bills/{bill}/toggle-status', [AdminBillController::class, 'toggleStatus'])
             ->name('bills.toggle-status');

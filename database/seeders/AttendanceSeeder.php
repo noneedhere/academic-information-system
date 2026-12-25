@@ -4,72 +4,86 @@ namespace Database\Seeders;
 
 use App\Enums\AttendanceStatus;
 use App\Models\Attendance;
+use App\Models\Role;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 
 class AttendanceSeeder extends Seeder
 {
     /**
-     * Seed attendance records for the demo student.
-     * Creates ~30 days of records using the demo teacher.
+     * Seed realistic weekday attendance records across enrolled students.
      */
     public function run(): void
     {
-        $student = User::where('email', 'student@siakad.test')->first();
-        $teacher = User::where('email', 'teacher@siakad.test')->first();
+        $fallbackTeacher = User::where('email', 'teacher@siakad.test')->first();
 
-        if (!$student || !$teacher) {
-            $this->command->warn('Skipping AttendanceSeeder: demo student or teacher not found.');
+        if (! $fallbackTeacher) {
+            $this->command->warn('Skipping AttendanceSeeder: demo teacher not found.');
+
             return;
         }
 
-        // Weighted status pool: 70% Present, 10% Sick, 10% Permission, 10% Absent
+        $students = User::whereHas('role', fn ($q) => $q->where('slug', Role::STUDENT))
+            ->whereNotNull('classroom_id')
+            ->with('classroom')
+            ->get();
+
+        if ($students->isEmpty()) {
+            $this->command->warn('Skipping AttendanceSeeder: no enrolled students found.');
+
+            return;
+        }
+
+        // Weighted status pool: 75% Present, 10% Sick, 10% Permission, 5% Absent
         $statusPool = array_merge(
-            array_fill(0, 7, AttendanceStatus::Present),
-            [AttendanceStatus::Sick, AttendanceStatus::Permission, AttendanceStatus::Absent],
+            array_fill(0, 15, AttendanceStatus::Present),
+            array_fill(0, 2, AttendanceStatus::Sick),
+            array_fill(0, 2, AttendanceStatus::Permission),
+            [AttendanceStatus::Absent],
         );
 
         $notesPool = [
-            AttendanceStatus::Present->value    => [null, null, null, 'On time', 'Arrived early'],
-            AttendanceStatus::Sick->value       => ['Flu symptoms', 'Headache', 'Doctor appointment'],
-            AttendanceStatus::Permission->value => ['Family event', 'Personal matters', 'Official leave'],
-            AttendanceStatus::Absent->value     => ['No notification', null, 'Unexcused'],
+            AttendanceStatus::Present->value => [null, null, null, 'On time', 'Arrived early'],
+            AttendanceStatus::Sick->value => ['Flu symptoms', 'Fever', 'Doctor appointment'],
+            AttendanceStatus::Permission->value => ['Family event', 'School competition', 'Official leave'],
+            AttendanceStatus::Absent->value => ['No notification', null, 'Unexcused absence'],
         ];
 
-        $startDate = now()->subDays(30);
-        $records = [];
+        $count = 0;
 
-        for ($i = 0; $i < 30; $i++) {
-            $date = $startDate->copy()->addDays($i);
+        foreach ($students as $student) {
+            $teacherId = $student->classroom?->homeroom_teacher_id ?? $fallbackTeacher->id;
+            // Give the primary demo student 30 days of history, and other students 14 days
+            $daysBack = $student->email === 'student@siakad.test' ? 30 : 14;
+            $startDate = now()->subDays($daysBack);
 
-            // Skip weekends
-            if ($date->isWeekend()) {
-                continue;
+            for ($i = 0; $i < $daysBack; $i++) {
+                $date = $startDate->copy()->addDays($i);
+
+                if ($date->isWeekend()) {
+                    continue;
+                }
+
+                $status = $statusPool[array_rand($statusPool)];
+                $notes = $notesPool[$status->value];
+
+                Attendance::updateOrCreate(
+                    [
+                        'student_id' => $student->id,
+                        'date' => $date->format('Y-m-d'),
+                    ],
+                    [
+                        'teacher_id' => $teacherId,
+                        'time' => sprintf('%02d:%02d:00', rand(7, 8), rand(0, 59)),
+                        'status' => $status->value,
+                        'notes' => $notes[array_rand($notes)],
+                    ]
+                );
+
+                $count++;
             }
-
-            $status = $statusPool[array_rand($statusPool)];
-            $notes = $notesPool[$status->value];
-
-            $records[] = [
-                'student_id' => $student->id,
-                'teacher_id' => $teacher->id,
-                'date'       => $date->format('Y-m-d'),
-                'time'       => sprintf('%02d:%02d:00', rand(7, 8), rand(0, 59)),
-                'status'     => $status->value,
-                'notes'      => $notes[array_rand($notes)],
-                'created_at' => now(),
-                'updated_at' => now(),
-            ];
         }
 
-        // Use upsert to avoid duplicate key errors on re-seed
-        foreach ($records as $record) {
-            Attendance::updateOrCreate(
-                ['student_id' => $record['student_id'], 'date' => $record['date']],
-                $record
-            );
-        }
-
-        $this->command->info('Seeded ' . count($records) . ' attendance records.');
+        $this->command->info("Seeded {$count} attendance records across {$students->count()} students.");
     }
 }
