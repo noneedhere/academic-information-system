@@ -4,9 +4,8 @@ namespace App\Services;
 
 use App\Enums\AttendanceStatus;
 use App\Models\Attendance;
-use App\Models\Role;
 use App\Models\User;
-use Illuminate\Support\Carbon;
+use App\Notifications\AttendanceAlertNotification;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -16,9 +15,8 @@ class AttendanceService
      * Store attendance records for multiple students on a given date.
      *
      * @param  array<int, array{student_id: int, status: string, notes: string|null}>  $attendances
-     * @param  int  $teacherId
-     * @param  string  $date
-     * @throws \Illuminate\Validation\ValidationException
+     *
+     * @throws ValidationException
      */
     public function storeAttendance(array $attendances, int $teacherId, string $date): void
     {
@@ -29,8 +27,9 @@ class AttendanceService
         foreach ($attendances as $index => $entry) {
             $student = User::find($entry['student_id']);
 
-            if (!$student || !$student->isStudent()) {
+            if (! $student || ! $student->isStudent()) {
                 $errors["attendances.{$index}.student_id"] = 'Invalid student selected.';
+
                 continue;
             }
 
@@ -45,23 +44,32 @@ class AttendanceService
             }
         }
 
-        if (!empty($errors)) {
+        if (! empty($errors)) {
             throw ValidationException::withMessages($errors);
         }
 
         // Store all records in a transaction
-        DB::transaction(function () use ($attendances, $teacherId, $date, $time) {
+        $createdRecords = [];
+        DB::transaction(function () use ($attendances, $teacherId, $date, $time, &$createdRecords) {
             foreach ($attendances as $entry) {
-                Attendance::create([
+                $createdRecords[] = Attendance::create([
                     'student_id' => $entry['student_id'],
                     'teacher_id' => $teacherId,
-                    'date'       => $date,
-                    'time'       => $time,
-                    'status'     => $entry['status'],
-                    'notes'      => $entry['notes'] ?? null,
+                    'date' => $date,
+                    'time' => $time,
+                    'status' => $entry['status'],
+                    'notes' => $entry['notes'] ?? null,
                 ]);
             }
         });
+
+        // Notify students immediately when marked Absent or Sick
+        foreach ($createdRecords as $record) {
+            if (in_array($record->status, [AttendanceStatus::Absent, AttendanceStatus::Sick], true)) {
+                $record->loadMissing('student');
+                $record->student?->notify(new AttendanceAlertNotification($record));
+            }
+        }
     }
 
     /**

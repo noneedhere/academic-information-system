@@ -251,6 +251,37 @@ function initBulkBillForm() {
     updateVisibilityAndPreview();
 }
 
+// --- Real-time notification unread count polling ---
+function initNotificationPolling() {
+    const bell = document.getElementById('notification-bell');
+    const badge = document.getElementById('notification-badge');
+    if (!bell || !badge || !bell.dataset.unreadUrl) return;
+
+    async function refreshUnreadCount() {
+        if (document.hidden) return;
+        try {
+            const response = await fetch(bell.dataset.unreadUrl, {
+                headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                credentials: 'same-origin',
+            });
+            if (!response.ok) return;
+            const data = await response.json();
+            const count = parseInt(data.unread_count || '0', 10);
+
+            if (count > 0) {
+                badge.textContent = count > 99 ? '99+' : String(count);
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+        } catch {
+            // Silently ignore transient network hiccups
+        }
+    }
+
+    setInterval(refreshUnreadCount, 30000);
+}
+
 // --- Initialize all on DOM ready ---
 document.addEventListener('DOMContentLoaded', () => {
     initClock();
@@ -261,4 +292,5 @@ document.addEventListener('DOMContentLoaded', () => {
     initModals();
     initConfirmDelete();
     initBulkBillForm();
+    initNotificationPolling();
 });

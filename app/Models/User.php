@@ -109,6 +109,22 @@ class User extends Authenticatable
         return $this->hasMany(Bill::class, 'student_id');
     }
 
+    /**
+     * Get the leave requests submitted by this user (as a student).
+     */
+    public function leaveRequests(): HasMany
+    {
+        return $this->hasMany(LeaveRequest::class, 'student_id');
+    }
+
+    /**
+     * Get the audit activity logs performed by this user.
+     */
+    public function activityLogs(): HasMany
+    {
+        return $this->hasMany(ActivityLog::class);
+    }
+
     // =========================================================================
     // Role Helpers
     // =========================================================================

@@ -131,4 +131,103 @@
             </a>
         </div>
     </x-card>
+
+    {{-- Early Warning System (EWS) --}}
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {{-- Attendance Risk Alerts --}}
+        <x-card title="Early Warning: Attendance Risk"
+                subtitle="{{ $attendanceRisk['total_at_risk'] }} student(s) below 75% attendance or with ≥ 2 recent absences"
+                :padding="false">
+            <x-slot:headerActions>
+                @if ($pendingLeaveRequests > 0)
+                    <a href="{{ route('leave-requests.index', ['status' => 'pending']) }}" class="badge-amber hover:opacity-80">
+                        {{ $pendingLeaveRequests }} Pending Leave
+                    </a>
+                @endif
+            </x-slot:headerActions>
+
+            @if ($attendanceRisk['students']->isNotEmpty())
+                <div class="overflow-x-auto">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Student</th>
+                                <th class="text-center">Rate</th>
+                                <th>Risk Indicator</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($attendanceRisk['students'] as $item)
+                                <tr>
+                                    <td>
+                                        <p class="font-medium text-gray-900 text-sm">{{ $item['student']->name }}</p>
+                                        <p class="text-xs text-gray-400">{{ $item['student']->classroom?->name ?? 'Unassigned' }}</p>
+                                    </td>
+                                    <td class="text-center">
+                                        <span class="badge-{{ $item['attendance_rate'] < 75 ? 'red' : 'amber' }}">
+                                            {{ $item['attendance_rate'] }}%
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <div class="flex flex-wrap gap-1">
+                                            @foreach ($item['reasons'] as $reason)
+                                                <span class="badge-red">{{ $reason }}</span>
+                                            @endforeach
+                                        </div>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @else
+                <div class="text-center py-8 px-5 text-gray-400">
+                    <p class="text-sm font-medium text-emerald-600">All students are within healthy attendance thresholds.</p>
+                </div>
+            @endif
+        </x-card>
+
+        {{-- Overdue Billing Alerts --}}
+        <x-card title="Early Warning: Overdue Bills"
+                subtitle="{{ $overdueBilling['overdue_count'] }} overdue bill(s) totaling Rp {{ number_format($overdueBilling['overdue_amount'], 0, ',', '.') }}"
+                :padding="false">
+            <x-slot:headerActions>
+                <a href="{{ route('admin.bills.index', ['status' => 'unpaid']) }}" class="btn-ghost btn-sm">View Unpaid →</a>
+            </x-slot:headerActions>
+
+            @if ($overdueBilling['bills']->isNotEmpty())
+                <div class="overflow-x-auto">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Student & Bill</th>
+                                <th class="text-right">Amount</th>
+                                <th class="text-right">Overdue</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($overdueBilling['bills'] as $item)
+                                <tr>
+                                    <td>
+                                        <p class="font-medium text-gray-900 text-sm">{{ $item['bill']->student?->name ?? '—' }}</p>
+                                        <p class="text-xs text-gray-400">{{ $item['bill']->title }}</p>
+                                    </td>
+                                    <td class="text-right font-semibold text-gray-900 text-sm whitespace-nowrap">
+                                        {{ $item['bill']->formattedAmount() }}
+                                    </td>
+                                    <td class="text-right whitespace-nowrap">
+                                        <span class="badge-red">{{ $item['days_overdue'] }}d late</span>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @else
+                <div class="text-center py-8 px-5 text-gray-400">
+                    <p class="text-sm font-medium text-emerald-600">No overdue bills detected.</p>
+                </div>
+            @endif
+        </x-card>
+    </div>
 </div>

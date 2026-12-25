@@ -3,18 +3,28 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\ImportUsersRequest;
 use App\Http\Requests\Admin\StoreUserRequest;
 use App\Http\Requests\Admin\UpdateUserRequest;
 use App\Models\Classroom;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\AuditLogService;
+use App\Services\UserImportService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class UserController extends Controller
 {
+    public function __construct(
+        private UserImportService $userImportService,
+        private AuditLogService $auditLogService,
+    ) {}
+
     /**
      * Display a listing of all users with filters.
      */
@@ -79,7 +89,7 @@ class UserController extends Controller
             ? $request->validated('classroom_id')
             : null;
 
-        User::create([
+        $user = User::create([
             'role_id' => $request->validated('role_id'),
             'classroom_id' => $classroomId,
             'name' => $request->validated('name'),
@@ -89,6 +99,13 @@ class UserController extends Controller
             'address' => $request->validated('address'),
             'password' => Hash::make($request->validated('password')),
         ]);
+
+        $this->auditLogService->record(
+            'user.created',
+            $user,
+            "Created user {$user->name} ({$user->email}) with role {$role?->name}.",
+            ['role' => $role?->slug],
+        );
 
         return redirect()->route('admin.users.index')
             ->with('success', 'User created successfully.');
@@ -136,8 +153,89 @@ class UserController extends Controller
 
         $user->update($data);
 
+        $this->auditLogService->record(
+            'user.updated',
+            $user,
+            "Updated user {$user->name} ({$user->email}).",
+            ['role' => $role?->slug],
+        );
+
         return redirect()->route('admin.users.index')
             ->with('success', 'User updated successfully.');
+    }
+
+    /**
+     * Show the CSV bulk import form for users.
+     */
+    public function importForm(): View
+    {
+        $this->authorize('create', User::class);
+
+        $classrooms = Classroom::with('academicYear')
+            ->orderBy('grade_level')
+            ->orderBy('name')
+            ->get();
+
+        return view('admin.users.import', compact('classrooms'));
+    }
+
+    /**
+     * Download the sample CSV template for user imports.
+     */
+    public function downloadImportTemplate(): StreamedResponse
+    {
+        $this->authorize('create', User::class);
+
+        return $this->userImportService->downloadTemplate();
+    }
+
+    /**
+     * Process an uploaded CSV file to bulk import users.
+     */
+    public function import(ImportUsersRequest $request): RedirectResponse
+    {
+        $this->authorize('create', User::class);
+
+        $summary = $this->userImportService->importFromCsv(
+            $request->file('file'),
+            $request->validated('default_password'),
+            (bool) $request->validated('skip_duplicates', false),
+        );
+
+        $imported = $summary['imported'];
+        $skipped = $summary['skipped'];
+        $failed = $summary['failed'];
+
+        if ($imported > 0) {
+            $this->auditLogService->record(
+                'user.imported',
+                null,
+                "Bulk imported {$imported} user(s) via CSV.",
+                ['imported' => $imported, 'skipped' => $skipped, 'failed' => $failed],
+            );
+        }
+
+        if ($failed > 0) {
+            $message = "Import completed with issues: {$imported} imported, {$skipped} skipped, {$failed} failed.";
+
+            return redirect()->route('admin.users.import')
+                ->with('warning', $message)
+                ->with('import_summary', $summary);
+        }
+
+        if ($imported === 0 && $skipped > 0) {
+            return redirect()->route('admin.users.import')
+                ->with('info', "No new users were imported — all {$skipped} ".Str::plural('row', $skipped).' matched existing accounts.')
+                ->with('import_summary', $summary);
+        }
+
+        $message = "Imported {$imported} ".Str::plural('user', $imported).' successfully.';
+        if ($skipped > 0) {
+            $message .= " ({$skipped} ".Str::plural('duplicate', $skipped).' skipped.)';
+        }
+
+        return redirect()->route('admin.users.index')
+            ->with('success', $message);
     }
 
     /**
@@ -169,6 +267,12 @@ class UserController extends Controller
         }
 
         $user->delete();
+
+        $this->auditLogService->record(
+            'user.deleted',
+            $user,
+            "Deleted user {$user->name} ({$user->email}).",
+        );
 
         return redirect()->route('admin.users.index')
             ->with('success', 'User deleted successfully.');

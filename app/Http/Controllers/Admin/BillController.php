@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\BillStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreBillRequest;
 use App\Http\Requests\Admin\StoreBulkBillRequest;
@@ -11,16 +12,24 @@ use App\Models\Bill;
 use App\Models\Classroom;
 use App\Models\Role;
 use App\Models\User;
+use App\Notifications\BillReminderNotification;
+use App\Services\AuditLogService;
 use App\Services\BillService;
+use App\Services\ReportExportService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class BillController extends Controller
 {
     public function __construct(
         private BillService $billService,
+        private ReportExportService $reportExportService,
+        private AuditLogService $auditLogService,
     ) {}
 
     /**
@@ -30,38 +39,8 @@ class BillController extends Controller
     {
         $this->authorize('viewAny', Bill::class);
 
-        $request->validate([
-            'status' => ['nullable', 'in:paid,unpaid'],
-            'student_id' => ['nullable', 'integer', 'exists:users,id'],
-            'classroom_id' => ['nullable', 'integer', 'exists:classrooms,id'],
-            'search' => ['nullable', 'string', 'max:100'],
-        ]);
-
-        $query = Bill::with('student.classroom');
-
-        // Filter by status
-        if ($request->filled('status')) {
-            $query->where('status', $request->status);
-        }
-
-        // Filter by student
-        if ($request->filled('student_id')) {
-            $query->where('student_id', $request->student_id);
-        }
-
-        // Filter by classroom
-        if ($request->filled('classroom_id')) {
-            $query->whereHas('student', function ($q) use ($request) {
-                $q->where('classroom_id', $request->classroom_id);
-            });
-        }
-
-        // Search by title
-        if ($request->filled('search')) {
-            $query->where('title', 'like', '%'.$request->search.'%');
-        }
-
-        $bills = $query->latest('due_date')
+        $bills = $this->buildFilteredQuery($request)
+            ->latest('due_date')
             ->paginate(20)
             ->withQueryString();
 
@@ -76,6 +55,87 @@ class BillController extends Controller
             ->get();
 
         return view('admin.bills.index', compact('bills', 'students', 'classrooms'));
+    }
+
+    /**
+     * Export filtered bills to CSV or PDF.
+     */
+    public function export(Request $request, string $format): StreamedResponse|Response
+    {
+        $this->authorize('viewAny', Bill::class);
+
+        $bills = $this->buildFilteredQuery($request)
+            ->latest('due_date')
+            ->get();
+
+        $timestamp = now()->format('Y-m-d');
+
+        if ($format === 'csv') {
+            return $this->reportExportService->exportBillsCsv(
+                $bills,
+                "siakad-bills-report-{$timestamp}.csv",
+            );
+        }
+
+        $summary = [];
+        if ($request->filled('status')) {
+            $summary['Status'] = BillStatus::from($request->status)->label();
+        }
+        if ($request->filled('classroom_id')) {
+            $classroom = Classroom::find($request->classroom_id);
+            if ($classroom) {
+                $summary['Classroom'] = $classroom->name;
+            }
+        }
+        if ($request->filled('student_id')) {
+            $student = User::find($request->student_id);
+            if ($student) {
+                $summary['Student'] = $student->name;
+            }
+        }
+        if ($request->filled('search')) {
+            $summary['Search'] = $request->search;
+        }
+
+        return $this->reportExportService->exportBillsPdf(
+            $bills,
+            $summary,
+            "siakad-bills-report-{$timestamp}.pdf",
+        );
+    }
+
+    /**
+     * Validate filter params and build the filtered bills query.
+     *
+     * @return Builder<Bill>
+     */
+    private function buildFilteredQuery(Request $request): Builder
+    {
+        $request->validate([
+            'status' => ['nullable', 'in:paid,unpaid'],
+            'student_id' => ['nullable', 'integer', 'exists:users,id'],
+            'classroom_id' => ['nullable', 'integer', 'exists:classrooms,id'],
+            'search' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        $query = Bill::with('student.classroom');
+
+        if ($request->filled('status')) {
+            $query->where('status', $request->status);
+        }
+        if ($request->filled('student_id')) {
+            $query->where('student_id', $request->student_id);
+        }
+        if ($request->filled('classroom_id')) {
+            $query->whereHas('student', function ($q) use ($request) {
+                $q->where('classroom_id', $request->classroom_id);
+            });
+        }
+        if ($request->filled('search')) {
+            $query->where('title', 'like', '%'.$request->search.'%');
+        }
+
+        return $query;
     }
 
     /**
@@ -99,7 +159,17 @@ class BillController extends Controller
     {
         $this->authorize('create', Bill::class);
 
-        Bill::create($request->validated());
+        $bill = Bill::create($request->validated());
+        $bill->load('student');
+
+        $bill->student?->notify(new BillReminderNotification($bill, 'created'));
+
+        $this->auditLogService->record(
+            'bill.created',
+            $bill,
+            "Created bill '{$bill->title}' ({$bill->formattedAmount()}) for {$bill->student?->name}.",
+            ['amount' => (string) $bill->amount, 'due_date' => $bill->due_date->format('Y-m-d')],
+        );
 
         return redirect()->route('admin.bills.index')
             ->with('success', 'Bill created successfully.');
@@ -216,6 +286,14 @@ class BillController extends Controller
         $this->authorize('update', $bill);
 
         $bill->update($request->validated());
+        $bill->load('student');
+
+        $this->auditLogService->record(
+            'bill.updated',
+            $bill,
+            "Updated bill '{$bill->title}' ({$bill->formattedAmount()}) for {$bill->student?->name}.",
+            ['amount' => (string) $bill->amount, 'status' => $bill->status->value],
+        );
 
         return redirect()->route('admin.bills.index')
             ->with('success', 'Bill updated successfully.');
@@ -228,7 +306,17 @@ class BillController extends Controller
     {
         $this->authorize('delete', $bill);
 
+        $bill->load('student');
+        $title = $bill->title;
+        $studentName = $bill->student?->name;
+
         $bill->delete();
+
+        $this->auditLogService->record(
+            'bill.deleted',
+            $bill,
+            "Deleted bill '{$title}' for {$studentName}.",
+        );
 
         return redirect()->route('admin.bills.index')
             ->with('success', 'Bill deleted successfully.');

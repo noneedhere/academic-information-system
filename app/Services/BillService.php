@@ -6,21 +6,41 @@ use App\Enums\BillStatus;
 use App\Models\Bill;
 use App\Models\Role;
 use App\Models\User;
+use App\Notifications\BillReminderNotification;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class BillService
 {
+    public function __construct(
+        private AuditLogService $auditLogService,
+    ) {}
+
     /**
      * Toggle a bill's payment status between paid and unpaid.
      */
     public function toggleStatus(Bill $bill): void
     {
-        $bill->status = $bill->status === BillStatus::Paid
+        $oldStatus = $bill->status;
+        $newStatus = $oldStatus === BillStatus::Paid
             ? BillStatus::Unpaid
             : BillStatus::Paid;
 
+        $bill->status = $newStatus;
         $bill->save();
+
+        $bill->loadMissing('student');
+
+        $this->auditLogService->record(
+            'bill.status_toggled',
+            $bill,
+            "Changed bill '{$bill->title}' for {$bill->student?->name} from {$oldStatus->label()} to {$newStatus->label()}.",
+            [
+                'from' => $oldStatus->value,
+                'to' => $newStatus->value,
+                'amount' => (string) $bill->amount,
+            ],
+        );
     }
 
     /**
@@ -72,23 +92,39 @@ class BillService
         $skippedCount = count($studentIds) - count($targetIds);
 
         if (! empty($targetIds)) {
-            $now = now();
-            $rows = array_map(fn (int $studentId): array => [
-                'student_id' => $studentId,
-                'title' => $title,
-                'description' => $description,
-                'amount' => $data['amount'],
-                'due_date' => $data['due_date'],
-                'status' => $status,
-                'created_at' => $now,
-                'updated_at' => $now,
-            ], $targetIds);
+            $createdBills = [];
 
-            DB::transaction(function () use ($rows): void {
-                foreach (array_chunk($rows, 200) as $chunk) {
-                    Bill::insert($chunk);
+            DB::transaction(function () use ($targetIds, $title, $description, $data, $status, &$createdBills): void {
+                foreach ($targetIds as $studentId) {
+                    $createdBills[] = Bill::create([
+                        'student_id' => $studentId,
+                        'title' => $title,
+                        'description' => $description,
+                        'amount' => $data['amount'],
+                        'due_date' => $data['due_date'],
+                        'status' => $status,
+                    ]);
                 }
             });
+
+            // Notify each billed student (queued)
+            $studentsMap = User::whereIn('id', $targetIds)->get()->keyBy('id');
+            foreach ($createdBills as $bill) {
+                $studentsMap->get($bill->student_id)?->notify(new BillReminderNotification($bill, 'created'));
+            }
+
+            $this->auditLogService->record(
+                'bill.bulk_generated',
+                null,
+                'Bulk generated '.count($createdBills)." bill(s) titled '{$title}' (target: {$data['target_type']}).",
+                [
+                    'title' => $title,
+                    'target_type' => $data['target_type'],
+                    'amount' => (string) $data['amount'],
+                    'created' => count($createdBills),
+                    'skipped' => $skippedCount,
+                ],
+            );
         }
 
         return [

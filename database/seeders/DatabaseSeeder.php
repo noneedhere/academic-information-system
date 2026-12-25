@@ -21,6 +21,7 @@ class DatabaseSeeder extends Seeder
             ClassroomSeeder::class,
             AttendanceSeeder::class,
             BillSeeder::class,
+            LeaveRequestSeeder::class,
         ]);
     }
 }

@@ -7,6 +7,10 @@ use Illuminate\Support\Facades\DB;
 
 class AcademicYearService
 {
+    public function __construct(
+        private AuditLogService $auditLogService,
+    ) {}
+
     /**
      * Create a new academic year.
      * If marked active, deactivates all other academic years first.
@@ -71,5 +75,12 @@ class AcademicYearService
 
             $academicYear->update(['is_active' => true]);
         });
+
+        $this->auditLogService->record(
+            'academic_year.activated',
+            $academicYear,
+            "Activated academic year {$academicYear->name}.",
+            ['name' => $academicYear->name],
+        );
     }
 }

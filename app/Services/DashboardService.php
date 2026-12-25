@@ -15,6 +15,10 @@ use Illuminate\Support\Facades\Auth;
 
 class DashboardService
 {
+    public function __construct(
+        private EarlyWarningService $earlyWarningService,
+    ) {}
+
     /**
      * Get dashboard data for the authenticated user based on their role.
      *
@@ -138,9 +142,20 @@ class DashboardService
             ->limit(5)
             ->get();
 
+        $homeroomClassroomIds = $user->homeroomClassrooms()->pluck('id')->all();
+        $attendanceRisk = $this->earlyWarningService->getAttendanceRiskSummary(
+            ! empty($homeroomClassroomIds) ? $homeroomClassroomIds : null,
+            5,
+        );
+        $pendingLeaveRequests = $this->earlyWarningService->getPendingLeaveRequestCount(
+            ! empty($homeroomClassroomIds) ? $homeroomClassroomIds : null,
+        );
+
         return [
             'todaySubmissions' => $todayCount,
             'recentRecords' => $recentRecords,
+            'attendanceRisk' => $attendanceRisk,
+            'pendingLeaveRequests' => $pendingLeaveRequests,
         ];
     }
 
@@ -165,6 +180,10 @@ class DashboardService
             ? Classroom::where('academic_year_id', $activeAcademicYear->id)->count()
             : Classroom::count();
 
+        $attendanceRisk = $this->earlyWarningService->getAttendanceRiskSummary(null, 5);
+        $overdueBilling = $this->earlyWarningService->getOverdueBillingSummary(5);
+        $pendingLeaveRequests = $this->earlyWarningService->getPendingLeaveRequestCount();
+
         return [
             'adminCount' => $adminCount,
             'teacherCount' => $teacherCount,
@@ -174,6 +193,9 @@ class DashboardService
             'unpaidBills' => $unpaidBills,
             'activeAcademicYear' => $activeAcademicYear,
             'classroomCount' => $classroomCount,
+            'attendanceRisk' => $attendanceRisk,
+            'overdueBilling' => $overdueBilling,
+            'pendingLeaveRequests' => $pendingLeaveRequests,
         ];
     }
 }
