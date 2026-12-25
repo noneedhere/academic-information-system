@@ -126,21 +126,21 @@
                                     </p>
                                 @endif
                             </td>
-                            <td class="text-right">
+                            <td class="text-right whitespace-nowrap">
                                 @if ($leaveRequest->isPending())
-                                    <form method="POST" action="{{ route('leave-requests.review', $leaveRequest) }}" class="inline-flex flex-col sm:flex-row items-end sm:items-center justify-end gap-2">
+                                    <form method="POST" action="{{ route('leave-requests.review', $leaveRequest) }}" class="inline-flex flex-col items-end gap-1.5 min-w-[168px]">
                                         @csrf
                                         @method('PATCH')
                                         <input type="text" name="review_notes" placeholder="Optional note..."
-                                               class="form-input text-xs py-1.5 px-2.5 w-40">
-                                        <div class="flex items-center gap-1.5">
+                                               class="form-input text-xs py-1.5 px-2.5 w-44">
+                                        <div class="flex items-center justify-end gap-1.5">
                                             <button type="submit" name="decision" value="approve"
-                                                    class="btn-success btn-sm"
+                                                    class="btn-success btn-sm whitespace-nowrap"
                                                     title="Approve and sync attendance">
                                                 Approve
                                             </button>
                                             <button type="submit" name="decision" value="reject"
-                                                    class="btn-ghost btn-sm text-red-600 hover:bg-red-50"
+                                                    class="btn-ghost btn-sm whitespace-nowrap text-red-600 hover:bg-red-50"
                                                     title="Reject request">
                                                 Reject
                                             </button>

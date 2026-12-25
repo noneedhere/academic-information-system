@@ -155,13 +155,18 @@
                focus:outline-none transition-all duration-200 bg-white;
     }
 
-    /* form-select = form-input styles + dropdown arrow (inlined) */
+    /* form-select = form-input styles + clean single dropdown chevron */
     .form-select {
-        @apply w-full rounded-lg border border-gray-300 px-3.5 py-2.5 text-sm text-gray-900
+        @apply w-full rounded-lg border border-gray-300 px-3.5 py-2.5 pr-10 text-sm text-gray-900
                placeholder:text-gray-400 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20
-               focus:outline-none transition-all duration-200 bg-white
-               appearance-none bg-[url('data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2212%22%20height%3D%2212%22%20viewBox%3D%220%200%2012%2012%22%3E%3Cpath%20fill%3D%22%236B7280%22%20d%3D%22M6%208L1%203h10z%22%2F%3E%3C%2Fsvg%3E')]
-               bg-no-repeat bg-[right_0.75rem_center] pr-10;
+               focus:outline-none transition-all duration-200 bg-white;
+        -webkit-appearance: none;
+        -moz-appearance: none;
+        appearance: none;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3E%3Cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3E%3C/svg%3E");
+        background-position: right 0.75rem center;
+        background-repeat: no-repeat;
+        background-size: 1.125rem 1.125rem;
     }
 
     .form-label {
@@ -179,31 +184,31 @@
     /* --- Badges --- */
     /* badge-* = badge base styles + color (inlined) */
     .badge {
-        @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold;
+        @apply inline-flex items-center whitespace-nowrap px-2.5 py-0.5 rounded-full text-xs font-semibold;
     }
 
     .badge-emerald {
-        @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold
+        @apply inline-flex items-center whitespace-nowrap px-2.5 py-0.5 rounded-full text-xs font-semibold
                bg-emerald-50 text-emerald-700 ring-1 ring-emerald-600/20;
     }
 
     .badge-amber {
-        @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold
+        @apply inline-flex items-center whitespace-nowrap px-2.5 py-0.5 rounded-full text-xs font-semibold
                bg-amber-50 text-amber-700 ring-1 ring-amber-600/20;
     }
 
     .badge-sky {
-        @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold
+        @apply inline-flex items-center whitespace-nowrap px-2.5 py-0.5 rounded-full text-xs font-semibold
                bg-sky-50 text-sky-700 ring-1 ring-sky-600/20;
     }
 
     .badge-red {
-        @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold
+        @apply inline-flex items-center whitespace-nowrap px-2.5 py-0.5 rounded-full text-xs font-semibold
                bg-red-50 text-red-700 ring-1 ring-red-600/20;
     }
 
     .badge-primary {
-        @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold
+        @apply inline-flex items-center whitespace-nowrap px-2.5 py-0.5 rounded-full text-xs font-semibold
                bg-primary-50 text-primary-700 ring-1 ring-primary-600/20;
     }
 
