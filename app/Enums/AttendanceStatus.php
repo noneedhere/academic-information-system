@@ -4,10 +4,11 @@ namespace App\Enums;
 
 enum AttendanceStatus: string
 {
-    case Present    = 'present';
-    case Sick       = 'sick';
+    case Present = 'present';
+    case Late = 'late';
+    case Sick = 'sick';
     case Permission = 'permission';
-    case Absent     = 'absent';
+    case Absent = 'absent';
 
     /**
      * Get a human-readable label for the status.
@@ -15,10 +16,11 @@ enum AttendanceStatus: string
     public function label(): string
     {
         return match ($this) {
-            self::Present    => 'Present',
-            self::Sick       => 'Sick',
+            self::Present => 'Present',
+            self::Late => 'Late',
+            self::Sick => 'Sick',
             self::Permission => 'Permission',
-            self::Absent     => 'Absent',
+            self::Absent => 'Absent',
         };
     }
 
@@ -28,10 +30,11 @@ enum AttendanceStatus: string
     public function color(): string
     {
         return match ($this) {
-            self::Present    => 'emerald',
-            self::Sick       => 'amber',
+            self::Present => 'emerald',
+            self::Late => 'orange',
+            self::Sick => 'amber',
             self::Permission => 'sky',
-            self::Absent     => 'red',
+            self::Absent => 'red',
         };
     }
 }

@@ -53,6 +53,19 @@
                     @enderror
                 </div>
 
+                {{-- Linked Children (Parent role only) --}}
+                <div class="form-group">
+                    <label for="children_ids" class="form-label">Linked Students <span class="text-gray-400 font-normal">(optional, Parent role only)</span></label>
+                    <select id="children_ids" name="children_ids[]" multiple size="4" class="form-input">
+                        @foreach ($students as $student)
+                            <option value="{{ $student->id }}" {{ in_array($student->id, old('children_ids', $linkedChildrenIds)) ? 'selected' : '' }}>
+                                {{ $student->name }} {{ $student->classroom ? '('.$student->classroom->name.')' : '' }}
+                            </option>
+                        @endforeach
+                    </select>
+                    <p class="text-xs text-gray-400 mt-1">Hold Ctrl / Cmd to select multiple children.</p>
+                </div>
+
                 {{-- Name --}}
                 <div class="form-group">
                     <label for="name" class="form-label">Full Name</label>

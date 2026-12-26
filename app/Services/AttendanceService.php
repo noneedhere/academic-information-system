@@ -63,11 +63,16 @@ class AttendanceService
             }
         });
 
-        // Notify students immediately when marked Absent or Sick
+        // Notify students and linked parents immediately when marked Absent or Sick
         foreach ($createdRecords as $record) {
             if (in_array($record->status, [AttendanceStatus::Absent, AttendanceStatus::Sick], true)) {
-                $record->loadMissing('student');
-                $record->student?->notify(new AttendanceAlertNotification($record));
+                $record->loadMissing('student.parents');
+                $notification = new AttendanceAlertNotification($record);
+                $record->student?->notify($notification);
+
+                foreach ($record->student?->parents ?? [] as $parent) {
+                    $parent->notify($notification);
+                }
             }
         }
     }

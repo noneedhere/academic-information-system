@@ -8,6 +8,7 @@ use App\Models\AcademicYear;
 use App\Models\Attendance;
 use App\Models\Bill;
 use App\Models\Classroom;
+use App\Models\Grade;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Support\Carbon;
@@ -33,6 +34,7 @@ class DashboardService
             Role::STUDENT => array_merge($common, $this->getStudentData($user)),
             Role::TEACHER => array_merge($common, $this->getTeacherData($user)),
             Role::HEAD_ADMIN => array_merge($common, $this->getAdminData()),
+            Role::PARENT => array_merge($common, $this->getParentData($user)),
         };
     }
 
@@ -81,9 +83,9 @@ class DashboardService
         // Today's attendance (filter from already-loaded collection)
         $todayAttendance = $allAttendances->firstWhere('date', today());
 
-        // Overall stats (from collection, no extra queries)
+        // Overall stats (Present + Late count as attended days)
         $totalRecords = $allAttendances->count();
-        $presentRecords = $allAttendances->where('status', AttendanceStatus::Present)->count();
+        $presentRecords = $allAttendances->whereIn('status', [AttendanceStatus::Present, AttendanceStatus::Late])->count();
         $attendancePercentage = $totalRecords > 0
             ? round(($presentRecords / $totalRecords) * 100, 1)
             : 0;
@@ -196,6 +198,49 @@ class DashboardService
             'attendanceRisk' => $attendanceRisk,
             'overdueBilling' => $overdueBilling,
             'pendingLeaveRequests' => $pendingLeaveRequests,
+        ];
+    }
+
+    /**
+     * Get parent/guardian dashboard overview for all linked children.
+     *
+     * @return array<string, mixed>
+     */
+    private function getParentData(User $parent): array
+    {
+        $children = $parent->children()
+            ->with('classroom.academicYear')
+            ->orderBy('name')
+            ->get();
+
+        $childrenSummaries = $children->map(function (User $child): array {
+            $todayAttendance = Attendance::where('student_id', $child->id)
+                ->whereDate('date', today()->toDateString())
+                ->first();
+
+            $totalAttendance = Attendance::where('student_id', $child->id)->count();
+            $attendedCount = Attendance::where('student_id', $child->id)
+                ->whereIn('status', [AttendanceStatus::Present->value, AttendanceStatus::Late->value])
+                ->count();
+            $attendanceRate = $totalAttendance > 0 ? round(($attendedCount / $totalAttendance) * 100, 1) : 0.0;
+
+            $unpaidCount = Bill::where('student_id', $child->id)->where('status', BillStatus::Unpaid->value)->count();
+            $unpaidAmount = (float) Bill::where('student_id', $child->id)->where('status', BillStatus::Unpaid->value)->sum('amount');
+
+            $avgGrade = Grade::where('student_id', $child->id)->avg('final_grade');
+
+            return [
+                'student' => $child,
+                'todayAttendance' => $todayAttendance,
+                'attendanceRate' => $attendanceRate,
+                'unpaidCount' => $unpaidCount,
+                'unpaidAmount' => $unpaidAmount,
+                'averageGrade' => $avgGrade !== null ? round((float) $avgGrade, 1) : null,
+            ];
+        });
+
+        return [
+            'childrenSummaries' => $childrenSummaries,
         ];
     }
 }

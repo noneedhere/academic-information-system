@@ -5,15 +5,23 @@ use App\Http\Controllers\Admin\AttendanceController as AdminAttendanceController
 use App\Http\Controllers\Admin\AuditLogController;
 use App\Http\Controllers\Admin\BillController as AdminBillController;
 use App\Http\Controllers\Admin\ClassroomController;
+use App\Http\Controllers\Admin\PaymentVerificationController;
+use App\Http\Controllers\Admin\ScheduleController as AdminScheduleController;
+use App\Http\Controllers\Admin\SubjectController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\BillController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\GradeController;
 use App\Http\Controllers\LeaveRequestController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\ParentPortalController;
+use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\QrAttendanceController;
+use App\Http\Controllers\ScheduleController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\Student\AttendanceController as StudentAttendanceController;
 use App\Http\Controllers\Student\LeaveRequestController as StudentLeaveRequestController;
@@ -67,18 +75,45 @@ Route::middleware('auth')->group(function () {
         Route::patch('/{leave_request}/review', [LeaveRequestController::class, 'review'])->name('review');
     });
 
+    // Shared Schedule Viewer (Teacher & Student)
+    Route::middleware('role:teacher,student')->get('/schedule', [ScheduleController::class, 'index'])->name('schedule.index');
+
+    // Online Payments & Official PDF Receipt (Student & Parent can pay; Admin can also download receipts)
+    Route::middleware('role:student,parent')->group(function () {
+        Route::get('/bills/{bill}/pay', [PaymentController::class, 'create'])->name('bills.pay.create');
+        Route::post('/bills/{bill}/pay', [PaymentController::class, 'store'])->name('bills.pay.store');
+    });
+    Route::get('/bills/{bill}/receipt', [PaymentController::class, 'downloadReceipt'])->name('bills.receipt');
+
+    // Official E-Report Card PDF Download (Student, Parent, Teacher, Head Admin — authorized in controller)
+    Route::get('/students/{student}/report-card', [GradeController::class, 'downloadReportCard'])->name('report-card.download');
+
     // =====================================================================
     // Teacher Routes
     // =====================================================================
-    Route::middleware('role:teacher')->prefix('attendance')->name('attendance.')->group(function () {
-        Route::get('/', [AttendanceController::class, 'index'])->name('index');
-        Route::get('/export/{format}', [AttendanceController::class, 'export'])
-            ->whereIn('format', ['csv', 'pdf'])
-            ->name('export');
-        Route::get('/create', [AttendanceController::class, 'create'])->name('create');
-        Route::post('/', [AttendanceController::class, 'store'])->name('store');
-        Route::get('/{attendance}/edit', [AttendanceController::class, 'edit'])->name('edit');
-        Route::put('/{attendance}', [AttendanceController::class, 'update'])->name('update');
+    Route::middleware('role:teacher')->group(function () {
+        Route::prefix('attendance')->name('attendance.')->group(function () {
+            Route::get('/', [AttendanceController::class, 'index'])->name('index');
+            Route::get('/export/{format}', [AttendanceController::class, 'export'])
+                ->whereIn('format', ['csv', 'pdf'])
+                ->name('export');
+            Route::get('/create', [AttendanceController::class, 'create'])->name('create');
+            Route::post('/', [AttendanceController::class, 'store'])->name('store');
+
+            // Live QR Code Attendance Sessions
+            Route::get('/qr', [QrAttendanceController::class, 'index'])->name('qr.index');
+            Route::post('/qr', [QrAttendanceController::class, 'store'])->name('qr.store');
+            Route::get('/qr/{session}', [QrAttendanceController::class, 'show'])->name('qr.show');
+            Route::get('/qr/{session}/live', [QrAttendanceController::class, 'live'])->name('qr.live');
+            Route::patch('/qr/{session}/close', [QrAttendanceController::class, 'close'])->name('qr.close');
+
+            Route::get('/{attendance}/edit', [AttendanceController::class, 'edit'])->name('edit');
+            Route::put('/{attendance}', [AttendanceController::class, 'update'])->name('update');
+        });
+
+        // Gradebook (Teacher bulk grade entry)
+        Route::get('/grades', [GradeController::class, 'index'])->name('grades.index');
+        Route::post('/grades', [GradeController::class, 'store'])->name('grades.store');
     });
 
     // =====================================================================
@@ -86,7 +121,10 @@ Route::middleware('auth')->group(function () {
     // =====================================================================
     Route::middleware('role:student')->group(function () {
         Route::get('/my-attendance', [StudentAttendanceController::class, 'index'])->name('student.attendance.index');
+        Route::get('/attendance/qr-checkin', [QrAttendanceController::class, 'studentForm'])->name('student.qr-checkin.form');
+        Route::post('/attendance/qr-checkin', [QrAttendanceController::class, 'studentCheckIn'])->name('student.qr-checkin.submit');
         Route::get('/bills', [BillController::class, 'index'])->name('bills.index');
+        Route::get('/my-grades', [GradeController::class, 'studentIndex'])->name('student.grades.index');
 
         Route::prefix('my-leave-requests')->name('student.leave-requests.')->group(function () {
             Route::get('/', [StudentLeaveRequestController::class, 'index'])->name('index');
@@ -94,6 +132,15 @@ Route::middleware('auth')->group(function () {
             Route::post('/', [StudentLeaveRequestController::class, 'store'])->name('store');
             Route::delete('/{leave_request}', [StudentLeaveRequestController::class, 'destroy'])->name('destroy');
         });
+    });
+
+    // =====================================================================
+    // Parent / Guardian Portal Routes
+    // =====================================================================
+    Route::middleware('role:parent')->prefix('parent')->name('parent.')->group(function () {
+        Route::get('/children/{student}/attendance', [ParentPortalController::class, 'attendance'])->name('children.attendance');
+        Route::get('/children/{student}/bills', [ParentPortalController::class, 'bills'])->name('children.bills');
+        Route::get('/children/{student}/grades', [ParentPortalController::class, 'grades'])->name('children.grades');
     });
 
     // =====================================================================
@@ -133,6 +180,14 @@ Route::middleware('auth')->group(function () {
         Route::resource('bills', AdminBillController::class)->except(['show']);
         Route::patch('/bills/{bill}/toggle-status', [AdminBillController::class, 'toggleStatus'])
             ->name('bills.toggle-status');
+
+        // Payment Verification Queue
+        Route::get('/payments', [PaymentVerificationController::class, 'index'])->name('payments.index');
+        Route::patch('/payments/{payment}/review', [PaymentVerificationController::class, 'review'])->name('payments.review');
+
+        // Subjects & Schedules Management
+        Route::resource('subjects', SubjectController::class)->except(['show']);
+        Route::resource('schedules', AdminScheduleController::class)->except(['show']);
 
         // Audit Logs (read-only)
         Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');

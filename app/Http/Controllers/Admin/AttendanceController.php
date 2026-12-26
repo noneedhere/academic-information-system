@@ -86,7 +86,7 @@ class AttendanceController extends Controller
         $request->validate([
             'date_from' => ['nullable', 'date', 'date_format:Y-m-d'],
             'date_to' => ['nullable', 'date', 'date_format:Y-m-d'],
-            'status' => ['nullable', 'in:present,sick,permission,absent'],
+            'status' => ['nullable', 'in:present,late,sick,permission,absent'],
             'search' => ['nullable', 'string', 'max:100'],
             'teacher_id' => ['nullable', 'integer', 'exists:users,id'],
             'classroom_id' => ['nullable', 'integer', 'exists:classrooms,id'],

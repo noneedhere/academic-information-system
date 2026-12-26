@@ -23,7 +23,8 @@ class BillController extends Controller
 
         $user = Auth::user();
 
-        $query = Bill::where('student_id', $user->id);
+        $query = Bill::where('student_id', $user->id)
+            ->with('latestPayment');
 
         // Filter by status
         if ($request->filled('status')) {
@@ -32,7 +33,7 @@ class BillController extends Controller
 
         // Filter by search (title)
         if ($request->filled('search')) {
-            $query->where('title', 'like', '%' . $request->search . '%');
+            $query->where('title', 'like', '%'.$request->search.'%');
         }
 
         $bills = $query->latest('due_date')
@@ -40,11 +41,11 @@ class BillController extends Controller
             ->withQueryString();
 
         // Summary stats
-        $totalBills   = Bill::where('student_id', $user->id)->count();
+        $totalBills = Bill::where('student_id', $user->id)->count();
         $unpaidAmount = Bill::where('student_id', $user->id)
             ->where('status', 'unpaid')
             ->sum('amount');
-        $paidAmount   = Bill::where('student_id', $user->id)
+        $paidAmount = Bill::where('student_id', $user->id)
             ->where('status', 'paid')
             ->sum('amount');
 

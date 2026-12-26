@@ -22,5 +22,7 @@
         @include('dashboard.partials._teacher')
     @elseif ($roleSlug === 'head_admin')
         @include('dashboard.partials._admin')
+    @elseif ($roleSlug === 'parent')
+        @include('dashboard.partials._parent')
     @endif
 </x-layouts.app>

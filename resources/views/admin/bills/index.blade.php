@@ -173,6 +173,14 @@
                                         </button>
                                     </form>
 
+                                    {{-- Receipt PDF (Paid bills) --}}
+                                    @if ($bill->status === App\Enums\BillStatus::Paid)
+                                        <a href="{{ route('bills.receipt', $bill) }}" class="btn-ghost btn-sm text-primary-600 hover:bg-primary-50 whitespace-nowrap"
+                                           title="Download Receipt PDF">
+                                            Receipt
+                                        </a>
+                                    @endif
+
                                     {{-- Edit --}}
                                     <a href="{{ route('admin.bills.edit', $bill) }}" class="btn-ghost btn-sm"
                                         title="Edit">

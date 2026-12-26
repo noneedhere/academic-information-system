@@ -1,3 +1,5 @@
+import QRCode from 'qrcode';
+
 // ============================================================
 // SIAKAD — App JavaScript
 // ============================================================
@@ -282,6 +284,95 @@ function initNotificationPolling() {
     setInterval(refreshUnreadCount, 30000);
 }
 
+// --- Live rotating QR attendance session ---
+function initLiveQrSession() {
+    const container = document.getElementById('live-qr-container');
+    if (!container) return;
+
+    const canvas = document.getElementById('qr-canvas');
+    const tokenEl = document.getElementById('qr-token-text');
+    const countdownEl = document.getElementById('qr-countdown');
+    const countEl = document.getElementById('qr-checkin-count');
+    const tbody = document.getElementById('qr-checkin-tbody');
+    const statusBadge = document.getElementById('qr-status-badge');
+
+    const liveUrl = container.dataset.liveUrl;
+    let lastCheckinUrl = container.dataset.checkinUrl || '';
+    let isOpen = container.dataset.isOpen === '1';
+
+    function renderQr(url) {
+        if (!canvas || !url) return;
+        QRCode.toCanvas(canvas, url, { width: 224, margin: 1 }).catch(() => {});
+    }
+
+    if (isOpen && lastCheckinUrl) {
+        renderQr(lastCheckinUrl);
+    }
+
+    if (!isOpen || !liveUrl) return;
+
+    function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text ?? '';
+        return div.innerHTML;
+    }
+
+    async function pollLiveSession() {
+        if (document.hidden) return;
+        try {
+            const response = await fetch(liveUrl, {
+                headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                credentials: 'same-origin',
+            });
+            if (!response.ok) return;
+            const data = await response.json();
+
+            if (countEl) countEl.textContent = String(data.checked_in_count || 0);
+            if (countdownEl) countdownEl.textContent = String(data.seconds_remaining || 0);
+
+            if (!data.is_open) {
+                isOpen = false;
+                if (statusBadge) {
+                    statusBadge.textContent = 'Closed';
+                    statusBadge.className = 'badge bg-gray-100 text-gray-600 ring-1 ring-gray-300/60';
+                }
+                return;
+            }
+
+            if (data.token && tokenEl) {
+                tokenEl.textContent = data.token;
+            }
+            if (data.checkin_url && data.checkin_url !== lastCheckinUrl) {
+                lastCheckinUrl = data.checkin_url;
+                renderQr(lastCheckinUrl);
+            }
+
+            if (tbody && Array.isArray(data.records)) {
+                if (data.records.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="4" class="text-center py-10 text-gray-400">Waiting for students to scan the QR code...</td></tr>';
+                } else {
+                    tbody.innerHTML = data.records
+                        .map(
+                            (r) => `<tr>
+                                <td class="font-medium text-gray-900">${escapeHtml(r.student_name)}</td>
+                                <td><span class="badge-sky">${escapeHtml(r.classroom)}</span></td>
+                                <td class="font-mono text-xs">${escapeHtml(r.time)}</td>
+                                <td><span class="badge-${escapeHtml(r.status_color)}">${escapeHtml(r.status_label)}</span></td>
+                            </tr>`,
+                        )
+                        .join('');
+                }
+            }
+        } catch {
+            // Ignore transient polling failures
+        }
+    }
+
+    setInterval(() => {
+        if (isOpen) pollLiveSession();
+    }, 3000);
+}
+
 // --- Initialize all on DOM ready ---
 document.addEventListener('DOMContentLoaded', () => {
     initClock();
@@ -293,4 +384,5 @@ document.addEventListener('DOMContentLoaded', () => {
     initConfirmDelete();
     initBulkBillForm();
     initNotificationPolling();
+    initLiveQrSession();
 });

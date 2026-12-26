@@ -125,6 +125,7 @@
                         $status = $calendarData[$dateKey] ?? null;
                         $colorMap = [
                             'present'    => 'bg-emerald-100 text-emerald-700 ring-1 ring-emerald-300',
+                            'late'       => 'bg-orange-100 text-orange-700 ring-1 ring-orange-300',
                             'sick'       => 'bg-amber-100 text-amber-700 ring-1 ring-amber-300',
                             'permission' => 'bg-sky-100 text-sky-700 ring-1 ring-sky-300',
                             'absent'     => 'bg-red-100 text-red-700 ring-1 ring-red-300',
@@ -142,6 +143,7 @@
             {{-- Legend --}}
             <div class="flex flex-wrap gap-3 mt-4 pt-4 border-t border-gray-100 text-xs text-gray-500">
                 <span class="flex items-center gap-1"><span class="w-3 h-3 rounded bg-emerald-200"></span> Present</span>
+                <span class="flex items-center gap-1"><span class="w-3 h-3 rounded bg-orange-200"></span> Late</span>
                 <span class="flex items-center gap-1"><span class="w-3 h-3 rounded bg-amber-200"></span> Sick</span>
                 <span class="flex items-center gap-1"><span class="w-3 h-3 rounded bg-sky-200"></span> Permission</span>
                 <span class="flex items-center gap-1"><span class="w-3 h-3 rounded bg-red-200"></span> Absent</span>

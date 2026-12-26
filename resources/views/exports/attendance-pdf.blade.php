@@ -99,6 +99,7 @@
             font-weight: bold;
         }
         .badge-emerald { background: #dcfce7; color: #166534; }
+        .badge-orange { background: #ffedd5; color: #9a3412; }
         .badge-amber { background: #fef3c7; color: #92400e; }
         .badge-sky { background: #e0f2fe; color: #075985; }
         .badge-red { background: #fee2e2; color: #991b1b; }

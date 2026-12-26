@@ -11,8 +11,12 @@ class Role extends Model
      * Role slug constants.
      */
     const HEAD_ADMIN = 'head_admin';
-    const TEACHER    = 'teacher';
-    const STUDENT    = 'student';
+
+    const TEACHER = 'teacher';
+
+    const STUDENT = 'student';
+
+    const PARENT = 'parent';
 
     /**
      * The attributes that are mass assignable.

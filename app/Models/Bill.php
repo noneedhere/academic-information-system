@@ -6,6 +6,8 @@ use App\Enums\BillStatus;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Bill extends Model
@@ -24,6 +26,8 @@ class Bill extends Model
         'amount',
         'due_date',
         'status',
+        'receipt_number',
+        'paid_at',
     ];
 
     /**
@@ -34,9 +38,10 @@ class Bill extends Model
     protected function casts(): array
     {
         return [
-            'amount'   => 'decimal:2',
+            'amount' => 'decimal:2',
             'due_date' => 'date',
-            'status'   => BillStatus::class,
+            'status' => BillStatus::class,
+            'paid_at' => 'datetime',
         ];
     }
 
@@ -46,6 +51,36 @@ class Bill extends Model
     public function student(): BelongsTo
     {
         return $this->belongsTo(User::class, 'student_id');
+    }
+
+    /**
+     * Get all payment submissions for this bill.
+     */
+    public function payments(): HasMany
+    {
+        return $this->hasMany(BillPayment::class);
+    }
+
+    /**
+     * Get the most recent payment submission for this bill.
+     */
+    public function latestPayment(): HasOne
+    {
+        return $this->hasOne(BillPayment::class)->latestOfMany();
+    }
+
+    /**
+     * Ensure this paid bill has an official serial receipt number.
+     */
+    public function ensureReceiptNumber(): string
+    {
+        if (! $this->receipt_number) {
+            $this->receipt_number = sprintf('INV-%s-%05d', now()->format('Ym'), $this->id);
+            $this->paid_at ??= now();
+            $this->save();
+        }
+
+        return $this->receipt_number;
     }
 
     /**
@@ -64,6 +99,6 @@ class Bill extends Model
      */
     public function formattedAmount(): string
     {
-        return 'Rp ' . number_format((float) $this->amount, 0, ',', '.');
+        return 'Rp '.number_format((float) $this->amount, 0, ',', '.');
     }
 }

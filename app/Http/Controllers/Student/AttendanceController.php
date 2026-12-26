@@ -26,8 +26,8 @@ class AttendanceController extends Controller
 
         $request->validate([
             'date_from' => ['nullable', 'date', 'date_format:Y-m-d'],
-            'date_to'   => ['nullable', 'date', 'date_format:Y-m-d'],
-            'status'    => ['nullable', 'in:present,sick,permission,absent'],
+            'date_to' => ['nullable', 'date', 'date_format:Y-m-d'],
+            'status' => ['nullable', 'in:present,late,sick,permission,absent'],
         ]);
 
         $query = Attendance::where('student_id', $user->id)

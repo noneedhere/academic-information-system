@@ -73,8 +73,12 @@ class UserController extends Controller
 
         $roles = Role::all();
         $classrooms = Classroom::with('academicYear')->orderBy('grade_level')->orderBy('name')->get();
+        $students = User::whereHas('role', fn ($q) => $q->where('slug', Role::STUDENT))
+            ->with('classroom')
+            ->orderBy('name')
+            ->get();
 
-        return view('admin.users.create', compact('roles', 'classrooms'));
+        return view('admin.users.create', compact('roles', 'classrooms', 'students'));
     }
 
     /**
@@ -100,6 +104,14 @@ class UserController extends Controller
             'password' => Hash::make($request->validated('password')),
         ]);
 
+        if ($role && $role->slug === Role::PARENT) {
+            $validChildIds = User::whereIn('id', $request->validated('children_ids', []))
+                ->whereHas('role', fn ($q) => $q->where('slug', Role::STUDENT))
+                ->pluck('id')
+                ->all();
+            $user->children()->sync($validChildIds);
+        }
+
         $this->auditLogService->record(
             'user.created',
             $user,
@@ -120,8 +132,13 @@ class UserController extends Controller
 
         $roles = Role::all();
         $classrooms = Classroom::with('academicYear')->orderBy('grade_level')->orderBy('name')->get();
+        $students = User::whereHas('role', fn ($q) => $q->where('slug', Role::STUDENT))
+            ->with('classroom')
+            ->orderBy('name')
+            ->get();
+        $linkedChildrenIds = $user->children()->pluck('users.id')->all();
 
-        return view('admin.users.edit', compact('user', 'roles', 'classrooms'));
+        return view('admin.users.edit', compact('user', 'roles', 'classrooms', 'students', 'linkedChildrenIds'));
     }
 
     /**
@@ -152,6 +169,16 @@ class UserController extends Controller
         }
 
         $user->update($data);
+
+        if ($role && $role->slug === Role::PARENT) {
+            $validChildIds = User::whereIn('id', $request->validated('children_ids', []))
+                ->whereHas('role', fn ($q) => $q->where('slug', Role::STUDENT))
+                ->pluck('id')
+                ->all();
+            $user->children()->sync($validChildIds);
+        } else {
+            $user->children()->detach();
+        }
 
         $this->auditLogService->record(
             'user.updated',

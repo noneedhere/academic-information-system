@@ -104,7 +104,7 @@ class AttendanceController extends Controller
         $request->validate([
             'date_from' => ['nullable', 'date', 'date_format:Y-m-d'],
             'date_to' => ['nullable', 'date', 'date_format:Y-m-d'],
-            'status' => ['nullable', 'in:present,sick,permission,absent'],
+            'status' => ['nullable', 'in:present,late,sick,permission,absent'],
             'classroom_id' => ['nullable', 'integer', 'exists:classrooms,id'],
             'search' => ['nullable', 'string', 'max:100'],
         ]);
@@ -204,7 +204,7 @@ class AttendanceController extends Controller
         $this->authorize('update', $attendance);
 
         $validated = $request->validate([
-            'status' => ['required', 'in:present,sick,permission,absent'],
+            'status' => ['required', 'in:present,late,sick,permission,absent'],
             'notes' => ['nullable', 'string', 'max:500'],
         ]);
 

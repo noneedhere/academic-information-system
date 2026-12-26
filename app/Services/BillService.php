@@ -27,7 +27,13 @@ class BillService
             : BillStatus::Paid;
 
         $bill->status = $newStatus;
-        $bill->save();
+        if ($newStatus === BillStatus::Paid) {
+            $bill->paid_at ??= now();
+            $bill->save();
+            $bill->ensureReceiptNumber();
+        } else {
+            $bill->save();
+        }
 
         $bill->loadMissing('student');
 
@@ -107,10 +113,18 @@ class BillService
                 }
             });
 
-            // Notify each billed student (queued)
-            $studentsMap = User::whereIn('id', $targetIds)->get()->keyBy('id');
+            // Notify each billed student and linked parents (queued)
+            $studentsMap = User::with('parents')->whereIn('id', $targetIds)->get()->keyBy('id');
             foreach ($createdBills as $bill) {
-                $studentsMap->get($bill->student_id)?->notify(new BillReminderNotification($bill, 'created'));
+                $student = $studentsMap->get($bill->student_id);
+                if ($student) {
+                    $notification = new BillReminderNotification($bill, 'created');
+                    $student->notify($notification);
+
+                    foreach ($student->parents as $parent) {
+                        $parent->notify($notification);
+                    }
+                }
             }
 
             $this->auditLogService->record(

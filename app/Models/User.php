@@ -6,6 +6,7 @@ use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -125,6 +126,26 @@ class User extends Authenticatable
         return $this->hasMany(ActivityLog::class);
     }
 
+    /**
+     * Get the students linked to this user (as a parent/guardian).
+     */
+    public function children(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'parent_student', 'parent_id', 'student_id')
+            ->withPivot('relationship')
+            ->withTimestamps();
+    }
+
+    /**
+     * Get the parents/guardians linked to this user (as a student).
+     */
+    public function parents(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'parent_student', 'student_id', 'parent_id')
+            ->withPivot('relationship')
+            ->withTimestamps();
+    }
+
     // =========================================================================
     // Role Helpers
     // =========================================================================
@@ -159,6 +180,14 @@ class User extends Authenticatable
     public function isStudent(): bool
     {
         return $this->hasRole(Role::STUDENT);
+    }
+
+    /**
+     * Check if the user is a Parent / Guardian.
+     */
+    public function isParent(): bool
+    {
+        return $this->hasRole(Role::PARENT);
     }
 
     // =========================================================================
