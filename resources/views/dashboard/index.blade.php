@@ -15,6 +15,36 @@
         </div>
     </div>
 
+    {{-- Latest Announcements Strip --}}
+    @if (isset($recentAnnouncements) && $recentAnnouncements->isNotEmpty())
+        <div class="mb-6">
+            <x-card title="School Announcements" subtitle="Latest notices & upcoming calendar dates" :padding="false">
+                <x-slot:headerActions>
+                    <a href="{{ route('announcements.index') }}" class="btn-ghost btn-sm">View All →</a>
+                </x-slot:headerActions>
+                <div class="divide-y divide-gray-100">
+                    @foreach ($recentAnnouncements as $announcement)
+                        <div class="px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div class="min-w-0">
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    @if ($announcement->is_pinned)
+                                        <span class="badge-amber">Pinned</span>
+                                    @endif
+                                    @if ($announcement->event_date)
+                                        <span class="badge-emerald">{{ $announcement->event_date->format('d M Y') }}</span>
+                                    @endif
+                                    <p class="text-sm font-semibold text-gray-900 truncate">{{ $announcement->title }}</p>
+                                </div>
+                                <p class="text-xs text-gray-500 mt-0.5 truncate">{{ $announcement->content }}</p>
+                            </div>
+                            <span class="text-xs text-gray-400 whitespace-nowrap">{{ $announcement->published_at->diffForHumans() }}</span>
+                        </div>
+                    @endforeach
+                </div>
+            </x-card>
+        </div>
+    @endif
+
     {{-- Role-specific dashboard content --}}
     @if ($roleSlug === 'student')
         @include('dashboard.partials._student')

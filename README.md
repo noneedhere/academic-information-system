@@ -46,9 +46,10 @@ Educational institutions often struggle with manual, fragmented processes for tr
 
 | Role | Description |
 |------|-------------|
-| **Head Admin** | Institution administrators who manage all users, bills, and oversee attendance records |
-| **Teacher** | Educators who record and manage student attendance on a daily basis |
-| **Student** | Learners who view their own attendance history and billing information |
+| **Head Admin** | Institution administrators who manage users, academic years, classrooms, subjects, schedules, bills (single, bulk & recurring), payment verifications, announcements, attendance oversight, and audit logs |
+| **Teacher** | Educators who record daily or live QR attendance (with automatic Late detection), manage the classroom gradebook, review digital leave requests, view teaching schedules, and publish announcements |
+| **Student** | Learners who check in via live QR code, view attendance & grades, download official E-Report Cards (PDF), submit digital leave requests, pay bills (full or partial installments), download PDF receipts, and read announcements |
+| **Parent / Guardian** | Guardians linked to one or more students who monitor daily attendance, class schedules, grades/E-Report Cards, receive automated alerts, and pay bills online |
 
 ### Architecture
 
@@ -82,38 +83,34 @@ Each role sees a tailored dashboard upon login:
 - Self-deletion prevention safeguard
 - Foreign-key constraint checks before deletion
 
-### 📝 Attendance Management *(Teacher)*
-- Bulk attendance recording for multiple students on a single date
-- Attendance statuses: `Present`, `Sick`, `Permission`, `Absent`
-- Edit previously submitted records (status and notes only)
-- Duplicate attendance prevention (unique student + date constraint)
-- Filter records by date range, status, or student name
-- Paginated record listing (15 per page)
+### 📝 Attendance Management & Live QR Check-In *(Teacher & Student)*
+- Bulk attendance recording filtered by classroom on a single date
+- Attendance statuses: `Present`, `Late`, `Sick`, `Permission`, `Absent`
+- **Live Rotating QR Attendance:** 30-second HMAC rotating QR code + manual code check-in with automatic `Late` detection and 3-second real-time check-in feed
+- Edit previously submitted records (status and notes) with automatic audit trail
+- Export filtered attendance reports to **CSV (Excel-compatible)** and **PDF**
 
-### 📝 Attendance Oversight *(Head Admin)*
-- Read-only view of all attendance records across the system
-- Advanced filtering by date range, status, student name, or teacher
-- Paginated listing (20 per page)
+### 📄 Digital Leave Requests *(Student, Teacher & Head Admin)*
+- Students submit digital Sick or Permission requests with optional medical note attachment (`JPG`, `PNG`, `WebP`, `PDF`)
+- Teachers and Head Admins approve or reject requests; approving automatically syncs the student's `attendances` record
 
-### 📖 My Attendance *(Student)*
-- View personal attendance history with summary statistics
-- Total records, present count, absent count, and attendance percentage
-- Filter by date range and status
-- Paginated listing (15 per page)
+### 🏫 Academic Years, Classrooms, Subjects, Schedules & Gradebook
+- **Academic Years & Classrooms:** Active academic year switching, homeroom teacher assignment, and student roster sync
+- **Subjects & Schedules:** Weekly classroom timetables visible to Head Admin, Teachers, Students, and Parents
+- **Gradebook & E-Report Card PDF:** Weighted score calculation (30% Assignment + 30% Midterm + 40% Final Exam → Letter Grade `A`–`E`) and official printable Report Card PDF
 
-### 💰 Billing Management *(Head Admin)*
-- Full CRUD for student bills (create, list, edit, soft-delete)
-- Bill fields: title, description, amount (IDR), due date, status
-- Toggle payment status between `Paid` and `Unpaid`
-- Filter by status, student, or search by title
-- Paginated listing (20 per page)
+### 💰 Billing, Bulk/Recurring SPP, Installments & Receipts *(Head Admin, Student & Parent)*
+- Full CRUD for student bills plus **Bulk Bill Generator** (by Classroom, Grade Level, Academic Year, or All Students) with live IDR preview & duplicate skipping
+- **Recurring Monthly SPP Templates:** Automated monthly tuition generation via `php artisan siakad:generate-recurring-bills`
+- **Online Checkout & Partial Installments:** Pay in full or in partial installments (`Partially Paid`) via Sandbox QRIS/Virtual Account or Manual Bank Transfer proof upload with Head Admin verification queue
+- **Official PDF Receipts (`INV-YYYYMM-XXXXX`)** downloadable for every paid bill, plus **CSV & PDF financial report exports**
 
-### 💳 My Bills *(Student)*
-- View personal bills with summary statistics
-- Total bills count, total unpaid amount, total paid amount
-- Filter by status or search by title
-- Overdue detection (unpaid bills past due date)
-- Currency formatted as IDR (Indonesian Rupiah)
+### 🔔 Real-Time Notifications, Early Warning System, Announcements & Audit Trail
+- **Notification Center:** Queued `database` + `mail` notifications + optional **100% Free Telegram Bot API** channel (`TELEGRAM_BOT_TOKEN`), with live navbar bell badge polling
+- **Early Warning System (EWS):** Automatic dashboard alerts for low attendance (`< 75%` or `≥ 2` recent absences), overdue bills, and pending leave requests
+- **Announcements & Academic Calendar:** Role/classroom-targeted notices with pinned dashboard strip and upcoming calendar dates
+- **Audit Logs:** Read-only Head Admin activity trail tracking sensitive user, billing, payment, leave, grade, and attendance changes
+- **Bulk User Import (CSV/Excel):** Downloadable UTF-8 BOM CSV template, auto-delimiter detection (`,` / `;`), and row-level error reporting
 
 ### 👤 Profile Management *(All Roles)*
 - View profile details (name, username, email, phone, address, photo)
@@ -336,6 +333,7 @@ After seeding (`php artisan db:seed`), the following accounts are available:
 | Head Admin | `admin@siakad.test` | `password` |
 | Teacher | `teacher@siakad.test` | `password` |
 | Student | `student@siakad.test` | `password` |
+| Parent | `parent@siakad.test` | `password` |
 
 > ⚠️ **Important:** Change these passwords immediately in any non-development environment.
 
@@ -459,6 +457,7 @@ The following variables are available in `.env.example`:
 | `MAIL_FROM_ADDRESS` | Sender email address | `hello@example.com` |
 | `MAIL_FROM_NAME` | Sender display name | `${APP_NAME}` |
 | `VITE_APP_NAME` | App name exposed to Vite | `${APP_NAME}` |
+| `TELEGRAM_BOT_TOKEN` | Optional free Telegram Bot API token (`@BotFather`) for instant alerts | *(empty)* |
 
 ---
 
@@ -574,6 +573,8 @@ php artisan migrate:fresh --seed
 | `php artisan pail` | Open the real-time log viewer |
 | `php artisan test` | Run the test suite |
 | `php artisan pint` | Run code style fixer (PSR-12) |
+| `php artisan siakad:send-bill-reminders` | Dispatch H-3, H-1, and overdue bill notifications |
+| `php artisan siakad:generate-recurring-bills` | Generate monthly tuition bills from active recurring templates |
 
 ---
 

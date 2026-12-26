@@ -33,8 +33,13 @@ class PaymentService
         Bill $bill,
         UploadedFile $proof,
         ?string $notes = null,
+        ?float $payAmount = null,
     ): BillPayment {
         $this->assertBillPayable($bill);
+
+        $remaining = $bill->remainingAmount();
+        $amount = $payAmount !== null ? round($payAmount, 2) : $remaining;
+        $this->assertValidInstallmentAmount($amount, $remaining);
 
         $proofPath = $proof->store('payment-proofs', 'public');
         $reference = $this->generateReferenceCode();
@@ -44,7 +49,7 @@ class PaymentService
             'student_id' => $bill->student_id,
             'reference_code' => $reference,
             'method' => 'bank_transfer',
-            'amount' => $bill->amount,
+            'amount' => $amount,
             'status' => PaymentStatus::Pending,
             'proof_path' => $proofPath,
             'notes' => $notes !== null && trim($notes) !== '' ? trim($notes) : null,
@@ -61,7 +66,7 @@ class PaymentService
             'payment.submitted',
             $payment,
             "{$payer->name} uploaded bank transfer proof ({$reference}) for bill '{$bill->title}'.",
-            ['reference' => $reference, 'amount' => (string) $bill->amount],
+            ['reference' => $reference, 'amount' => (string) $amount],
             $payer->id,
         );
 
@@ -70,32 +75,38 @@ class PaymentService
 
     /**
      * Process an instant online payment (QRIS / Virtual Account sandbox gateway).
+     * Supports both full and partial installment payments.
      *
      * @throws ValidationException
      */
-    public function payViaInstantGateway(User $payer, Bill $bill, string $method): BillPayment
-    {
+    public function payViaInstantGateway(
+        User $payer,
+        Bill $bill,
+        string $method,
+        ?float $payAmount = null,
+    ): BillPayment {
         $this->assertBillPayable($bill);
+
+        $remaining = $bill->remainingAmount();
+        $amount = $payAmount !== null ? round($payAmount, 2) : $remaining;
+        $this->assertValidInstallmentAmount($amount, $remaining);
 
         $reference = $this->generateReferenceCode();
 
-        $payment = DB::transaction(function () use ($bill, $method, $reference, $payer): BillPayment {
+        $payment = DB::transaction(function () use ($bill, $method, $reference, $payer, $amount): BillPayment {
             $payment = BillPayment::create([
                 'bill_id' => $bill->id,
                 'student_id' => $bill->student_id,
                 'reference_code' => $reference,
                 'method' => $method,
-                'amount' => $bill->amount,
+                'amount' => $amount,
                 'status' => PaymentStatus::Verified,
                 'notes' => 'Settled automatically via online gateway ('.strtoupper($method).').',
                 'paid_at' => now(),
                 'verified_at' => now(),
             ]);
 
-            $bill->status = BillStatus::Paid;
-            $bill->paid_at = now();
-            $bill->save();
-            $bill->ensureReceiptNumber();
+            $this->applySettledAmountToBill($bill, $amount, now());
 
             $this->auditLogService->record(
                 'payment.gateway_paid',
@@ -105,7 +116,8 @@ class PaymentService
                     'reference' => $reference,
                     'method' => $method,
                     'receipt_number' => $bill->receipt_number,
-                    'amount' => (string) $bill->amount,
+                    'amount' => (string) $amount,
+                    'bill_status' => $bill->status->value,
                 ],
                 $payer->id,
             );
@@ -120,7 +132,7 @@ class PaymentService
     }
 
     /**
-     * Verify a pending transfer proof and mark the associated bill as Paid.
+     * Verify a pending transfer proof and apply its paid amount to the bill.
      *
      * @throws ValidationException
      */
@@ -143,19 +155,17 @@ class PaymentService
             ]);
 
             $bill = $payment->bill;
-            $bill->status = BillStatus::Paid;
-            $bill->paid_at = $payment->paid_at ?? now();
-            $bill->save();
-            $bill->ensureReceiptNumber();
+            $this->applySettledAmountToBill($bill, (float) $payment->amount, $payment->paid_at ?? now());
 
             $this->auditLogService->record(
                 'payment.verified',
                 $payment,
-                "Verified payment {$payment->reference_code} for bill '{$bill->title}' (Receipt: {$bill->receipt_number}).",
+                "Verified payment {$payment->reference_code} for bill '{$bill->title}' (Status: {$bill->status->label()}).",
                 [
                     'reference' => $payment->reference_code,
                     'receipt_number' => $bill->receipt_number,
                     'amount' => (string) $payment->amount,
+                    'bill_status' => $bill->status->value,
                 ],
                 $admin->id,
             );
@@ -245,6 +255,40 @@ class PaymentService
             throw ValidationException::withMessages([
                 'method' => 'There is already a payment awaiting verification for this bill.',
             ]);
+        }
+    }
+
+    private function assertValidInstallmentAmount(float $amount, float $remaining): void
+    {
+        if ($amount <= 0) {
+            throw ValidationException::withMessages([
+                'amount' => 'Payment amount must be greater than zero.',
+            ]);
+        }
+
+        if ($amount > $remaining) {
+            throw ValidationException::withMessages([
+                'amount' => 'Payment amount cannot exceed the remaining bill balance (Rp '.number_format($remaining, 0, ',', '.').').',
+            ]);
+        }
+    }
+
+    /**
+     * Apply a verified payment amount toward a bill's paid balance and transition status cleanly.
+     */
+    private function applySettledAmountToBill(Bill $bill, float $settledAmount, mixed $paidAt): void
+    {
+        $newPaidTotal = min((float) $bill->amount, round((float) ($bill->paid_amount ?? 0) + $settledAmount, 2));
+        $bill->paid_amount = $newPaidTotal;
+
+        if ($newPaidTotal >= (float) $bill->amount) {
+            $bill->status = BillStatus::Paid;
+            $bill->paid_at = $paidAt;
+            $bill->save();
+            $bill->ensureReceiptNumber();
+        } else {
+            $bill->status = BillStatus::Partial;
+            $bill->save();
         }
     }
 

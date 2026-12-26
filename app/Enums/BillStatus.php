@@ -4,7 +4,8 @@ namespace App\Enums;
 
 enum BillStatus: string
 {
-    case Paid   = 'paid';
+    case Paid = 'paid';
+    case Partial = 'partial';
     case Unpaid = 'unpaid';
 
     /**
@@ -13,7 +14,8 @@ enum BillStatus: string
     public function label(): string
     {
         return match ($this) {
-            self::Paid   => 'Paid',
+            self::Paid => 'Paid',
+            self::Partial => 'Partially Paid',
             self::Unpaid => 'Unpaid',
         };
     }
@@ -24,7 +26,8 @@ enum BillStatus: string
     public function color(): string
     {
         return match ($this) {
-            self::Paid   => 'emerald',
+            self::Paid => 'emerald',
+            self::Partial => 'sky',
             self::Unpaid => 'amber',
         };
     }

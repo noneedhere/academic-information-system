@@ -39,11 +39,14 @@ class PaymentController extends Controller
 
         $validated = $request->validate([
             'method' => ['required', 'in:qris,virtual_account,bank_transfer'],
+            'amount' => ['nullable', 'numeric', 'min:1'],
             'proof' => ['required_if:method,bank_transfer', 'nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:4096'],
             'notes' => ['nullable', 'string', 'max:500'],
         ], [
             'proof.required_if' => 'Please upload your bank transfer proof image or PDF.',
         ]);
+
+        $payAmount = isset($validated['amount']) ? (float) $validated['amount'] : null;
 
         $user = Auth::user();
         $redirectRoute = $user->isParent()
@@ -56,16 +59,21 @@ class PaymentController extends Controller
                 $bill,
                 $request->file('proof'),
                 $validated['notes'] ?? null,
+                $payAmount,
             );
 
             return redirect($redirectRoute)
                 ->with('success', "Payment proof submitted (Ref: {$payment->reference_code}). Awaiting Head Admin verification.");
         }
 
-        $payment = $this->paymentService->payViaInstantGateway($user, $bill, $validated['method']);
+        $payment = $this->paymentService->payViaInstantGateway($user, $bill, $validated['method'], $payAmount);
+        $bill->refresh();
 
-        return redirect($redirectRoute)
-            ->with('success', "Instant payment successful (Ref: {$payment->reference_code})! Your official PDF receipt is ready.");
+        $msg = $bill->status === BillStatus::Paid
+            ? "Instant payment successful (Ref: {$payment->reference_code})! Your official PDF receipt is ready."
+            : "Installment of {$payment->formattedAmount()} settled (Ref: {$payment->reference_code}). Remaining balance: {$bill->formattedRemainingAmount()}.";
+
+        return redirect($redirectRoute)->with('success', $msg);
     }
 
     /**

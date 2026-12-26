@@ -24,6 +24,7 @@ class Bill extends Model
         'title',
         'description',
         'amount',
+        'paid_amount',
         'due_date',
         'status',
         'receipt_number',
@@ -39,6 +40,7 @@ class Bill extends Model
     {
         return [
             'amount' => 'decimal:2',
+            'paid_amount' => 'decimal:2',
             'due_date' => 'date',
             'status' => BillStatus::class,
             'paid_at' => 'datetime',
@@ -84,14 +86,36 @@ class Bill extends Model
     }
 
     /**
-     * Determine if the bill is overdue (due_date < today AND status = unpaid).
+     * Determine if the bill is overdue (due_date < today AND not fully paid).
      */
     protected function isOverdue(): Attribute
     {
         return Attribute::get(function () {
             return $this->due_date->lt(now()->startOfDay())
-                && $this->status === BillStatus::Unpaid;
+                && $this->status !== BillStatus::Paid;
         });
+    }
+
+    /**
+     * Remaining unpaid balance on this bill (supports partial installments).
+     */
+    public function remainingAmount(): float
+    {
+        if ($this->status === BillStatus::Paid) {
+            return 0.0;
+        }
+
+        return max(0.0, round((float) $this->amount - (float) ($this->paid_amount ?? 0), 2));
+    }
+
+    public function formattedRemainingAmount(): string
+    {
+        return 'Rp '.number_format($this->remainingAmount(), 0, ',', '.');
+    }
+
+    public function formattedPaidAmount(): string
+    {
+        return 'Rp '.number_format((float) ($this->paid_amount ?? 0), 0, ',', '.');
     }
 
     /**

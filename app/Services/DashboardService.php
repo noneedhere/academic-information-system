@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\AttendanceStatus;
 use App\Enums\BillStatus;
 use App\Models\AcademicYear;
+use App\Models\Announcement;
 use App\Models\Attendance;
 use App\Models\Bill;
 use App\Models\Classroom;
@@ -50,6 +51,12 @@ class DashboardService
             'currentDate' => now()->translatedFormat('l, j F Y'),
             'roleName' => $user->role->name,
             'roleSlug' => $user->role->slug,
+            'recentAnnouncements' => Announcement::visibleTo($user)
+                ->with('classroom')
+                ->orderByDesc('is_pinned')
+                ->latest('published_at')
+                ->limit(3)
+                ->get(),
         ];
     }
 
@@ -202,7 +209,7 @@ class DashboardService
     }
 
     /**
-     * Get parent/guardian dashboard overview for all linked children.
+     * Get parent/guardian dashboard overview for all linked children (batched queries — zero N+1).
      *
      * @return array<string, mixed>
      */
@@ -213,27 +220,48 @@ class DashboardService
             ->orderBy('name')
             ->get();
 
-        $childrenSummaries = $children->map(function (User $child): array {
-            $todayAttendance = Attendance::where('student_id', $child->id)
-                ->whereDate('date', today()->toDateString())
-                ->first();
+        if ($children->isEmpty()) {
+            return ['childrenSummaries' => collect()];
+        }
 
-            $totalAttendance = Attendance::where('student_id', $child->id)->count();
-            $attendedCount = Attendance::where('student_id', $child->id)
-                ->whereIn('status', [AttendanceStatus::Present->value, AttendanceStatus::Late->value])
+        $childIds = $children->pluck('id')->all();
+
+        $allAttendances = Attendance::whereIn('student_id', $childIds)
+            ->get()
+            ->groupBy('student_id');
+
+        $allBills = Bill::whereIn('student_id', $childIds)
+            ->where('status', '!=', BillStatus::Paid->value)
+            ->get()
+            ->groupBy('student_id');
+
+        $gradeAverages = Grade::whereIn('student_id', $childIds)
+            ->selectRaw('student_id, AVG(final_grade) as avg_grade')
+            ->groupBy('student_id')
+            ->pluck('avg_grade', 'student_id');
+
+        $todayStr = today()->toDateString();
+
+        $childrenSummaries = $children->map(function (User $child) use ($allAttendances, $allBills, $gradeAverages, $todayStr): array {
+            $childAttendances = $allAttendances->get($child->id, collect());
+            $todayAttendance = $childAttendances->first(fn (Attendance $a) => $a->date->toDateString() === $todayStr);
+
+            $totalAttendance = $childAttendances->count();
+            $attendedCount = $childAttendances
+                ->whereIn('status', [AttendanceStatus::Present, AttendanceStatus::Late])
                 ->count();
             $attendanceRate = $totalAttendance > 0 ? round(($attendedCount / $totalAttendance) * 100, 1) : 0.0;
 
-            $unpaidCount = Bill::where('student_id', $child->id)->where('status', BillStatus::Unpaid->value)->count();
-            $unpaidAmount = (float) Bill::where('student_id', $child->id)->where('status', BillStatus::Unpaid->value)->sum('amount');
+            $openBills = $allBills->get($child->id, collect());
+            $unpaidAmount = (float) $openBills->sum(fn (Bill $b) => $b->remainingAmount());
 
-            $avgGrade = Grade::where('student_id', $child->id)->avg('final_grade');
+            $avgGrade = $gradeAverages->get($child->id);
 
             return [
                 'student' => $child,
                 'todayAttendance' => $todayAttendance,
                 'attendanceRate' => $attendanceRate,
-                'unpaidCount' => $unpaidCount,
+                'unpaidCount' => $openBills->count(),
                 'unpaidAmount' => $unpaidAmount,
                 'averageGrade' => $avgGrade !== null ? round((float) $avgGrade, 1) : null,
             ];

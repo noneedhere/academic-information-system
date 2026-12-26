@@ -17,7 +17,7 @@ class BillController extends Controller
         $this->authorize('viewAny', Bill::class);
 
         $request->validate([
-            'status' => ['nullable', 'in:paid,unpaid'],
+            'status' => ['nullable', 'in:paid,partial,unpaid'],
             'search' => ['nullable', 'string', 'max:100'],
         ]);
 
@@ -40,14 +40,11 @@ class BillController extends Controller
             ->paginate(15)
             ->withQueryString();
 
-        // Summary stats
-        $totalBills = Bill::where('student_id', $user->id)->count();
-        $unpaidAmount = Bill::where('student_id', $user->id)
-            ->where('status', 'unpaid')
-            ->sum('amount');
-        $paidAmount = Bill::where('student_id', $user->id)
-            ->where('status', 'paid')
-            ->sum('amount');
+        // Summary stats (partial-payment aware)
+        $allStudentBills = Bill::where('student_id', $user->id)->get();
+        $totalBills = $allStudentBills->count();
+        $unpaidAmount = $allStudentBills->sum(fn (Bill $b) => $b->remainingAmount());
+        $paidAmount = $allStudentBills->sum(fn (Bill $b) => (float) ($b->paid_amount ?? 0));
 
         return view('bills.index', compact('bills', 'totalBills', 'unpaidAmount', 'paidAmount'));
     }

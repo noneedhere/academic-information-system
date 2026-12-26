@@ -13,6 +13,8 @@ class SubjectController extends Controller
 {
     public function index(Request $request): View
     {
+        $this->authorize('viewAny', Subject::class);
+
         $query = Subject::withCount(['schedules', 'grades']);
 
         if ($request->filled('search')) {
@@ -30,11 +32,15 @@ class SubjectController extends Controller
 
     public function create(): View
     {
+        $this->authorize('create', Subject::class);
+
         return view('admin.subjects.create');
     }
 
     public function store(Request $request): RedirectResponse
     {
+        $this->authorize('create', Subject::class);
+
         $validated = $request->validate([
             'code' => ['required', 'string', 'max:30', 'unique:subjects,code'],
             'name' => ['required', 'string', 'max:120'],
@@ -53,11 +59,15 @@ class SubjectController extends Controller
 
     public function edit(Subject $subject): View
     {
+        $this->authorize('update', $subject);
+
         return view('admin.subjects.edit', compact('subject'));
     }
 
     public function update(Request $request, Subject $subject): RedirectResponse
     {
+        $this->authorize('update', $subject);
+
         $validated = $request->validate([
             'code' => ['required', 'string', 'max:30', Rule::unique('subjects', 'code')->ignore($subject->id)],
             'name' => ['required', 'string', 'max:120'],
@@ -76,6 +86,8 @@ class SubjectController extends Controller
 
     public function destroy(Subject $subject): RedirectResponse
     {
+        $this->authorize('delete', $subject);
+
         if ($subject->schedules()->exists() || $subject->grades()->exists()) {
             return back()->with('error', "Cannot delete {$subject->name}: it is referenced by schedules or grades.");
         }

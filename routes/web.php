@@ -6,9 +6,11 @@ use App\Http\Controllers\Admin\AuditLogController;
 use App\Http\Controllers\Admin\BillController as AdminBillController;
 use App\Http\Controllers\Admin\ClassroomController;
 use App\Http\Controllers\Admin\PaymentVerificationController;
+use App\Http\Controllers\Admin\RecurringBillController;
 use App\Http\Controllers\Admin\ScheduleController as AdminScheduleController;
 use App\Http\Controllers\Admin\SubjectController;
 use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\AnnouncementController;
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\RegisterController;
@@ -68,6 +70,9 @@ Route::middleware('auth')->group(function () {
         Route::patch('/read-all', [NotificationController::class, 'markAllAsRead'])->name('read-all');
         Route::patch('/{notification}/read', [NotificationController::class, 'markAsRead'])->name('read');
     });
+
+    // Announcements & Academic Calendar (all roles view; Admin & Teacher manage)
+    Route::resource('announcements', AnnouncementController::class)->except(['show']);
 
     // Leave Request Review (Teacher & Head Admin)
     Route::middleware('role:teacher,head_admin')->prefix('leave-requests')->name('leave-requests.')->group(function () {
@@ -184,6 +189,14 @@ Route::middleware('auth')->group(function () {
         // Payment Verification Queue
         Route::get('/payments', [PaymentVerificationController::class, 'index'])->name('payments.index');
         Route::patch('/payments/{payment}/review', [PaymentVerificationController::class, 'review'])->name('payments.review');
+
+        // Recurring Monthly SPP Templates
+        Route::get('/recurring-bills', [RecurringBillController::class, 'index'])->name('recurring-bills.index');
+        Route::get('/recurring-bills/create', [RecurringBillController::class, 'create'])->name('recurring-bills.create');
+        Route::post('/recurring-bills', [RecurringBillController::class, 'store'])->name('recurring-bills.store');
+        Route::patch('/recurring-bills/{recurring_bill}/toggle', [RecurringBillController::class, 'toggle'])->name('recurring-bills.toggle');
+        Route::post('/recurring-bills/{recurring_bill}/run', [RecurringBillController::class, 'runNow'])->name('recurring-bills.run');
+        Route::delete('/recurring-bills/{recurring_bill}', [RecurringBillController::class, 'destroy'])->name('recurring-bills.destroy');
 
         // Subjects & Schedules Management
         Route::resource('subjects', SubjectController::class)->except(['show']);

@@ -3,6 +3,7 @@
 namespace App\Notifications;
 
 use App\Models\BillPayment;
+use App\Notifications\Channels\TelegramChannel;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -22,7 +23,12 @@ class PaymentStatusNotification extends Notification implements ShouldQueue
 
     public function via(object $notifiable): array
     {
-        return ['database', 'mail'];
+        $channels = ['database', 'mail'];
+        if (! empty(config('services.telegram.bot_token')) && ! empty($notifiable->telegram_chat_id)) {
+            $channels[] = TelegramChannel::class;
+        }
+
+        return $channels;
     }
 
     public function toMail(object $notifiable): MailMessage

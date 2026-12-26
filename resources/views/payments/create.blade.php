@@ -64,9 +64,22 @@
                         </div>
                     </div>
 
+                    <div class="form-group">
+                        <label for="amount" class="form-label">Payment Amount (Rp) <span class="text-gray-400 font-normal">(full or installment)</span></label>
+                        <input id="amount" type="number" name="amount"
+                               value="{{ old('amount', $bill->remainingAmount()) }}"
+                               min="1" max="{{ $bill->remainingAmount() }}" step="0.01" required class="form-input">
+                        <p class="text-xs text-gray-400 mt-1">
+                            Remaining balance: <strong>{{ $bill->formattedRemainingAmount() }}</strong>. You may pay in full or submit a partial installment.
+                        </p>
+                        @error('amount')
+                            <p class="form-error">{{ $message }}</p>
+                        @enderror
+                    </div>
+
                     <div class="flex items-center gap-3 pt-2">
                         <button type="submit" class="btn-primary">
-                            Complete Payment ({{ $bill->formattedAmount() }})
+                            Submit Payment
                         </button>
                     </div>
                 </form>
@@ -92,9 +105,17 @@
                         <p class="text-xs text-gray-400 uppercase font-semibold">Due Date</p>
                         <p class="text-gray-800 mt-0.5">{{ $bill->due_date->format('d M Y') }}</p>
                     </div>
-                    <div class="pt-3 border-t border-gray-100">
-                        <p class="text-xs text-gray-400 uppercase font-semibold">Total Payable</p>
-                        <p class="text-2xl font-bold text-primary-700 mt-0.5">{{ $bill->formattedAmount() }}</p>
+                    <div class="pt-3 border-t border-gray-100 space-y-1">
+                        <div class="flex justify-between text-xs text-gray-500">
+                            <span>Original Amount</span>
+                            <span>{{ $bill->formattedAmount() }}</span>
+                        </div>
+                        <div class="flex justify-between text-xs text-emerald-600">
+                            <span>Already Paid</span>
+                            <span>{{ $bill->formattedPaidAmount() }}</span>
+                        </div>
+                        <p class="text-xs text-gray-400 uppercase font-semibold pt-2">Remaining Balance</p>
+                        <p class="text-2xl font-bold text-primary-700 mt-0.5">{{ $bill->formattedRemainingAmount() }}</p>
                     </div>
                 </div>
             </x-card>

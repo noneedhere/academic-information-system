@@ -16,6 +16,8 @@ class ScheduleController extends Controller
 {
     public function index(Request $request): View
     {
+        $this->authorize('viewAny', Schedule::class);
+
         $request->validate([
             'classroom_id' => ['nullable', 'integer', 'exists:classrooms,id'],
             'day_of_week' => ['nullable', 'integer', 'between:1,6'],
@@ -47,6 +49,8 @@ class ScheduleController extends Controller
 
     public function create(): View
     {
+        $this->authorize('create', Schedule::class);
+
         $classrooms = Classroom::with('academicYear')->orderBy('grade_level')->orderBy('name')->get();
         $subjects = Subject::orderBy('name')->get();
         $teachers = User::whereHas('role', fn ($q) => $q->where('slug', Role::TEACHER))->orderBy('name')->get();
@@ -56,6 +60,8 @@ class ScheduleController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        $this->authorize('create', Schedule::class);
+
         $validated = $request->validate([
             'classroom_id' => ['required', 'integer', 'exists:classrooms,id'],
             'subject_id' => ['required', 'integer', 'exists:subjects,id'],
@@ -82,6 +88,8 @@ class ScheduleController extends Controller
 
     public function edit(Schedule $schedule): View
     {
+        $this->authorize('update', $schedule);
+
         $classrooms = Classroom::with('academicYear')->orderBy('grade_level')->orderBy('name')->get();
         $subjects = Subject::orderBy('name')->get();
         $teachers = User::whereHas('role', fn ($q) => $q->where('slug', Role::TEACHER))->orderBy('name')->get();
@@ -91,6 +99,8 @@ class ScheduleController extends Controller
 
     public function update(Request $request, Schedule $schedule): RedirectResponse
     {
+        $this->authorize('update', $schedule);
+
         $validated = $request->validate([
             'classroom_id' => ['required', 'integer', 'exists:classrooms,id'],
             'subject_id' => ['required', 'integer', 'exists:subjects,id'],
@@ -117,6 +127,8 @@ class ScheduleController extends Controller
 
     public function destroy(Schedule $schedule): RedirectResponse
     {
+        $this->authorize('delete', $schedule);
+
         $schedule->delete();
 
         return redirect()->route('admin.schedules.index')

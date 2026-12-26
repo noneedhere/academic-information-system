@@ -98,7 +98,14 @@
                                 <p class="font-medium text-gray-900">{{ $bill->title }}</p>
                             </td>
                             <td class="text-sm text-gray-500 max-w-xs truncate">{{ $bill->description ?? '—' }}</td>
-                            <td class="font-semibold text-gray-900">{{ $bill->formattedAmount() }}</td>
+                            <td class="font-semibold text-gray-900">
+                                <p>{{ $bill->formattedAmount() }}</p>
+                                @if ($bill->status === App\Enums\BillStatus::Partial)
+                                    <p class="text-xs font-normal text-sky-600 mt-0.5">
+                                        Paid {{ $bill->formattedPaidAmount() }} · Left {{ $bill->formattedRemainingAmount() }}
+                                    </p>
+                                @endif
+                            </td>
                             <td>
                                 <div>
                                     <p class="text-sm">{{ $bill->due_date->format('d M Y') }}</p>

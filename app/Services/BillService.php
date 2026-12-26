@@ -28,10 +28,12 @@ class BillService
 
         $bill->status = $newStatus;
         if ($newStatus === BillStatus::Paid) {
+            $bill->paid_amount = $bill->amount;
             $bill->paid_at ??= now();
             $bill->save();
             $bill->ensureReceiptNumber();
         } else {
+            $bill->paid_amount = 0;
             $bill->save();
         }
 

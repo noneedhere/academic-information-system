@@ -83,6 +83,17 @@
                     @enderror
                 </div>
 
+                {{-- Telegram Chat ID (100% Free Notification Channel) --}}
+                <div class="form-group">
+                    <label for="telegram_chat_id" class="form-label">Telegram Chat ID <span class="text-gray-400 font-normal">(optional, free instant alerts)</span></label>
+                    <input id="telegram_chat_id" type="text" name="telegram_chat_id" value="{{ old('telegram_chat_id', $user->telegram_chat_id) }}"
+                           class="form-input font-mono" placeholder="e.g. 123456789">
+                    <p class="text-xs text-gray-400 mt-1">Message <code>@userinfobot</code> on Telegram to get your Chat ID and receive free instant alerts.</p>
+                    @error('telegram_chat_id')
+                        <p class="form-error">{{ $message }}</p>
+                    @enderror
+                </div>
+
                 {{-- Address --}}
                 <div class="form-group">
                     <label for="address" class="form-label">Address</label>

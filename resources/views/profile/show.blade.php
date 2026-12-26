@@ -81,6 +81,16 @@
                         </div>
                     </div>
 
+                    {{-- Telegram Chat ID --}}
+                    <div class="flex flex-col sm:flex-row sm:items-center py-3.5 gap-1 sm:gap-0">
+                        <div class="sm:w-1/3">
+                            <p class="text-sm font-medium text-gray-500">Telegram Chat ID</p>
+                        </div>
+                        <div class="sm:w-2/3">
+                            <p class="text-sm font-mono text-gray-900">{{ $user->telegram_chat_id ?? 'Not linked' }}</p>
+                        </div>
+                    </div>
+
                     {{-- Address --}}
                     <div class="flex flex-col sm:flex-row sm:items-center py-3.5 gap-1 sm:gap-0">
                         <div class="sm:w-1/3">

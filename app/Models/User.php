@@ -30,6 +30,7 @@ class User extends Authenticatable
         'username',
         'email',
         'phone',
+        'telegram_chat_id',
         'address',
         'profile_photo_path',
         'password',

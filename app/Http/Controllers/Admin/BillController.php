@@ -112,7 +112,7 @@ class BillController extends Controller
     private function buildFilteredQuery(Request $request): Builder
     {
         $request->validate([
-            'status' => ['nullable', 'in:paid,unpaid'],
+            'status' => ['nullable', 'in:paid,partial,unpaid'],
             'student_id' => ['nullable', 'integer', 'exists:users,id'],
             'classroom_id' => ['nullable', 'integer', 'exists:classrooms,id'],
             'search' => ['nullable', 'string', 'max:100'],

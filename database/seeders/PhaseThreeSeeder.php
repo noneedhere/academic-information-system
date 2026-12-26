@@ -3,8 +3,10 @@
 namespace Database\Seeders;
 
 use App\Models\AcademicYear;
+use App\Models\Announcement;
 use App\Models\Classroom;
 use App\Models\Grade;
+use App\Models\RecurringBillTemplate;
 use App\Models\Role;
 use App\Models\Schedule;
 use App\Models\Subject;
@@ -147,6 +149,66 @@ class PhaseThreeSeeder extends Seeder
             }
         }
 
-        $this->command->info('Seeded Phase 3 data (Parent account, 5 subjects, schedules, and sample grades).');
+        // 5. Sample Announcements & Academic Calendar Events
+        $admin = User::where('email', 'admin@siakad.test')->first();
+        if ($admin) {
+            $announcements = [
+                [
+                    'title' => 'Semester 1 Final Exam Schedule (UAS)',
+                    'content' => 'Final examinations for Academic Year 2026/2027 Semester 1 will begin next month. Please ensure all tuition bills and attendance records are up to date.',
+                    'target_role' => 'all',
+                    'classroom_id' => null,
+                    'is_pinned' => true,
+                    'event_date' => today()->addDays(14)->toDateString(),
+                ],
+                [
+                    'title' => 'Parent-Teacher Report Card Conference',
+                    'content' => 'Parents and guardians are invited to review Semester 1 E-Report Cards and discuss student academic progress with homeroom teachers.',
+                    'target_role' => 'parent',
+                    'classroom_id' => null,
+                    'is_pinned' => false,
+                    'event_date' => today()->addDays(25)->toDateString(),
+                ],
+            ];
+
+            if ($classX1) {
+                $announcements[] = [
+                    'title' => 'X IPA 1 Physics Lab Safety Briefing',
+                    'content' => 'All X IPA 1 students must bring lab coats for Monday Physics laboratory practice.',
+                    'target_role' => 'student',
+                    'classroom_id' => $classX1->id,
+                    'is_pinned' => false,
+                    'event_date' => today()->addDays(4)->toDateString(),
+                ];
+            }
+
+            foreach ($announcements as $item) {
+                Announcement::updateOrCreate(
+                    ['title' => $item['title']],
+                    array_merge($item, [
+                        'author_id' => $admin->id,
+                        'published_at' => now(),
+                    ])
+                );
+            }
+        }
+
+        // 6. Sample Recurring Monthly SPP Template (paused by default until admin activates)
+        if ($activeYear) {
+            RecurringBillTemplate::updateOrCreate(
+                ['title_pattern' => 'SPP {month} {year}'],
+                [
+                    'description' => 'Automated monthly tuition fee template for active academic year.',
+                    'target_type' => 'academic_year',
+                    'academic_year_id' => $activeYear->id,
+                    'amount' => 750000,
+                    'day_of_month' => 1,
+                    'due_days_after' => 10,
+                    'is_active' => true,
+                ]
+            );
+        }
+
+        $this->command->info('Seeded Phase 3 data (Parent account, 5 subjects, schedules, sample grades, announcements, and recurring SPP template).');
     }
 }
