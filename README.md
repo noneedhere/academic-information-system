@@ -96,8 +96,13 @@ Each role sees a tailored dashboard upon login:
 
 ### 🏫 Academic Years, Classrooms, Subjects, Schedules & Gradebook
 - **Academic Years & Classrooms:** Active academic year switching, homeroom teacher assignment, and student roster sync
-- **Subjects & Schedules:** Weekly classroom timetables visible to Head Admin, Teachers, Students, and Parents
-- **Gradebook & E-Report Card PDF:** Weighted score calculation (30% Assignment + 30% Midterm + 40% Final Exam → Letter Grade `A`–`E`) and official printable Report Card PDF
+- **Subjects & Schedules:** Weekly classroom timetables visible to Head Admin, Teachers, Students, and Parents — with direct 1-click **Per-Subject Session Attendance** recording per scheduled slot
+- **Gradebook & E-Report Card PDF:** Weighted score calculation (30% Assignment + 30% Midterm + 40% Final Exam → Letter Grade `A`–`E`), **1-click Auto-Fill Assignment Scores from LMS**, and official printable Report Card PDF
+
+### 📚 LMS: Learning Materials, Digital Assignments & Per-Subject Attendance *(Teacher, Student & Head Admin)*
+- **Per-Subject Session Attendance:** Teachers record attendance per scheduled subject session directly from their timetable; students inspect per-subject attendance rates and session history
+- **Learning Materials Repository:** Teachers upload study files (`PDF`, `DOCX`, `PPTX`, `XLSX`, `ZIP`, images up to 10 MB) and/or external study links scoped by classroom & subject
+- **Digital Assignments & Grading:** Teachers publish assignments (automatically notifying enrolled classroom students), collect text/file submissions with automatic On-Time vs Late tracking, grade submissions with score & feedback (with notification + audit log), and sync normalized LMS assignment averages directly into the Gradebook
 
 ### 💰 Billing, Bulk/Recurring SPP, Installments & Receipts *(Head Admin, Student & Parent)*
 - Full CRUD for student bills plus **Bulk Bill Generator** (by Classroom, Grade Level, Academic Year, or All Students) with live IDR preview & duplicate skipping

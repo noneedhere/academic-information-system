@@ -62,6 +62,16 @@
             <x-card title="{{ $selectedSubject->name }} — {{ $selectedClassroom->name }} (Semester {{ $selectedSemester }})"
                     subtitle="Final Grade = 30% Assignment + 30% Midterm + 40% Final Exam"
                     :padding="false">
+                @if (!empty($lmsAssignmentAverages))
+                    <div class="px-5 py-3 bg-primary-50/70 border-b border-primary-100 flex flex-wrap items-center justify-between gap-3">
+                        <p class="text-xs text-primary-900">
+                            <strong>LMS Sync Available:</strong> {{ count($lmsAssignmentAverages) }} student(s) have graded digital assignments for {{ $selectedSubject->name }}.
+                        </p>
+                        <button type="button" id="fill-lms-scores-btn" class="btn-secondary btn-sm">
+                            Auto-Fill Assignment Scores from LMS
+                        </button>
+                    </div>
+                @endif
                 <div class="overflow-x-auto">
                     <table class="data-table">
                         <thead>
@@ -79,6 +89,7 @@
                             @foreach ($students as $idx => $student)
                                 @php
                                     $grade = $existingGrades->get($student->id);
+                                    $lmsAvg = $lmsAssignmentAverages[$student->id] ?? null;
                                 @endphp
                                 <tr>
                                     <td>
@@ -89,7 +100,13 @@
                                     <td>
                                         <input type="number" name="grades[{{ $idx }}][assignment_score]"
                                                value="{{ old("grades.{$idx}.assignment_score", $grade?->assignment_score ?? 0) }}"
+                                               data-lms-avg="{{ $lmsAvg !== null ? number_format($lmsAvg, 2, '.', '') : '' }}"
                                                min="0" max="100" step="0.01" required class="form-input text-sm py-1.5 px-2.5">
+                                        @if ($lmsAvg !== null)
+                                            <p class="text-[11px] text-primary-700 mt-1 whitespace-nowrap">
+                                                LMS Avg: <strong>{{ number_format($lmsAvg, 1) }}</strong>
+                                            </p>
+                                        @endif
                                     </td>
                                     <td>
                                         <input type="number" name="grades[{{ $idx }}][midterm_score]"
@@ -132,5 +149,27 @@
                 <button type="submit" class="btn-primary">Save All Grades</button>
             </div>
         </form>
+
+        @if (!empty($lmsAssignmentAverages))
+            <script>
+                document.getElementById('fill-lms-scores-btn')?.addEventListener('click', function () {
+                    let filled = 0;
+                    document.querySelectorAll('input[data-lms-avg]').forEach(function (input) {
+                        const avg = input.getAttribute('data-lms-avg');
+                        if (avg !== null && avg !== '') {
+                            input.value = avg;
+                            input.classList.add('ring-2', 'ring-primary-400');
+                            setTimeout(function () {
+                                input.classList.remove('ring-2', 'ring-primary-400');
+                            }, 1200);
+                            filled++;
+                        }
+                    });
+                    if (filled > 0) {
+                        this.textContent = `Filled ${filled} Score(s) — Click Save All Grades`;
+                    }
+                });
+            </script>
+        @endif
     @endif
 </x-layouts.app>

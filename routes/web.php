@@ -11,6 +11,7 @@ use App\Http\Controllers\Admin\ScheduleController as AdminScheduleController;
 use App\Http\Controllers\Admin\SubjectController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\AnnouncementController;
+use App\Http\Controllers\AssignmentController;
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\RegisterController;
@@ -18,6 +19,7 @@ use App\Http\Controllers\BillController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\GradeController;
 use App\Http\Controllers\LeaveRequestController;
+use App\Http\Controllers\MaterialController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ParentPortalController;
 use App\Http\Controllers\PaymentController;
@@ -27,6 +29,7 @@ use App\Http\Controllers\ScheduleController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\Student\AttendanceController as StudentAttendanceController;
 use App\Http\Controllers\Student\LeaveRequestController as StudentLeaveRequestController;
+use App\Http\Controllers\SubjectAttendanceController;
 use Illuminate\Support\Facades\Route;
 
 // =========================================================================
@@ -83,6 +86,30 @@ Route::middleware('auth')->group(function () {
     // Shared Schedule Viewer (Teacher & Student)
     Route::middleware('role:teacher,student')->get('/schedule', [ScheduleController::class, 'index'])->name('schedule.index');
 
+    // Per-Subject Session Attendance (Teacher & Head Admin)
+    Route::middleware('role:teacher,head_admin')->group(function () {
+        Route::get('/schedules/{schedule}/attendance', [SubjectAttendanceController::class, 'create'])->name('subject-attendance.create');
+        Route::post('/schedules/{schedule}/attendance', [SubjectAttendanceController::class, 'store'])->name('subject-attendance.store');
+    });
+
+    // Learning Materials LMS (Student views classroom materials; Teacher & Head Admin manage)
+    Route::middleware('role:teacher,student,head_admin')->get('/materials', [MaterialController::class, 'index'])->name('materials.index');
+    Route::middleware('role:teacher,head_admin')->group(function () {
+        Route::get('/materials/create', [MaterialController::class, 'create'])->name('materials.create');
+        Route::post('/materials', [MaterialController::class, 'store'])->name('materials.store');
+        Route::delete('/materials/{material}', [MaterialController::class, 'destroy'])->name('materials.destroy');
+    });
+
+    // Digital Assignments LMS (Teacher & Head Admin management + grading)
+    Route::middleware('role:teacher,head_admin')->group(function () {
+        Route::get('/assignments', [AssignmentController::class, 'index'])->name('assignments.index');
+        Route::get('/assignments/create', [AssignmentController::class, 'create'])->name('assignments.create');
+        Route::post('/assignments', [AssignmentController::class, 'store'])->name('assignments.store');
+        Route::get('/assignments/{assignment}', [AssignmentController::class, 'show'])->name('assignments.show');
+        Route::delete('/assignments/{assignment}', [AssignmentController::class, 'destroy'])->name('assignments.destroy');
+        Route::patch('/assignment-submissions/{submission}/grade', [AssignmentController::class, 'grade'])->name('assignments.submissions.grade');
+    });
+
     // Online Payments & Official PDF Receipt (Student & Parent can pay; Admin can also download receipts)
     Route::middleware('role:student,parent')->group(function () {
         Route::get('/bills/{bill}/pay', [PaymentController::class, 'create'])->name('bills.pay.create');
@@ -126,10 +153,14 @@ Route::middleware('auth')->group(function () {
     // =====================================================================
     Route::middleware('role:student')->group(function () {
         Route::get('/my-attendance', [StudentAttendanceController::class, 'index'])->name('student.attendance.index');
+        Route::get('/my-subject-attendance', [SubjectAttendanceController::class, 'studentIndex'])->name('student.subject-attendance.index');
         Route::get('/attendance/qr-checkin', [QrAttendanceController::class, 'studentForm'])->name('student.qr-checkin.form');
         Route::post('/attendance/qr-checkin', [QrAttendanceController::class, 'studentCheckIn'])->name('student.qr-checkin.submit');
         Route::get('/bills', [BillController::class, 'index'])->name('bills.index');
         Route::get('/my-grades', [GradeController::class, 'studentIndex'])->name('student.grades.index');
+        Route::get('/my-assignments', [AssignmentController::class, 'studentIndex'])->name('student.assignments.index');
+        Route::get('/my-assignments/{assignment}', [AssignmentController::class, 'studentShow'])->name('student.assignments.show');
+        Route::post('/my-assignments/{assignment}/submit', [AssignmentController::class, 'submit'])->name('student.assignments.submit');
 
         Route::prefix('my-leave-requests')->name('student.leave-requests.')->group(function () {
             Route::get('/', [StudentLeaveRequestController::class, 'index'])->name('index');

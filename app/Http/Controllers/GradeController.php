@@ -8,6 +8,7 @@ use App\Models\Grade;
 use App\Models\Role;
 use App\Models\Subject;
 use App\Models\User;
+use App\Services\AssignmentService;
 use App\Services\GradeService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -19,6 +20,7 @@ class GradeController extends Controller
 {
     public function __construct(
         private GradeService $gradeService,
+        private AssignmentService $assignmentService,
     ) {}
 
     /**
@@ -38,6 +40,7 @@ class GradeController extends Controller
 
         $students = collect();
         $existingGrades = collect();
+        $lmsAssignmentAverages = [];
 
         if ($selectedClassroom && $selectedSubject) {
             $students = User::whereHas('role', fn ($q) => $q->where('slug', Role::STUDENT))
@@ -51,6 +54,11 @@ class GradeController extends Controller
                 ->where('semester', $selectedSemester)
                 ->get()
                 ->keyBy('student_id');
+
+            $lmsAssignmentAverages = $this->assignmentService->getStudentAssignmentAverages(
+                $selectedClassroom->id,
+                $selectedSubject->id,
+            );
         }
 
         return view('grades.index', compact(
@@ -61,6 +69,7 @@ class GradeController extends Controller
             'selectedSemester',
             'students',
             'existingGrades',
+            'lmsAssignmentAverages',
         ));
     }
 

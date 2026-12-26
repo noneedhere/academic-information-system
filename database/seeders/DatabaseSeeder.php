@@ -23,6 +23,7 @@ class DatabaseSeeder extends Seeder
             BillSeeder::class,
             LeaveRequestSeeder::class,
             PhaseThreeSeeder::class,
+            PhaseFourSeeder::class,
         ]);
     }
 }

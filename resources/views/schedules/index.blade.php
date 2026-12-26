@@ -31,9 +31,17 @@
                                             @endif
                                         </p>
                                     </div>
-                                    <span class="badge-primary font-mono">
-                                        {{ substr($item->start_time, 0, 5) }}–{{ substr($item->end_time, 0, 5) }}
-                                    </span>
+                                    <div class="flex flex-col items-end gap-1.5 flex-shrink-0">
+                                        <span class="badge-primary font-mono">
+                                            {{ substr($item->start_time, 0, 5) }}–{{ substr($item->end_time, 0, 5) }}
+                                        </span>
+                                        @if ($user->isTeacher())
+                                            <a href="{{ route('subject-attendance.create', $item) }}"
+                                               class="text-xs font-semibold text-primary-600 hover:underline whitespace-nowrap">
+                                                Take Attendance →
+                                            </a>
+                                        @endif
+                                    </div>
                                 </div>
                             @endforeach
                         </div>
